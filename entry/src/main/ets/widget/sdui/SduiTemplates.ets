@@ -1,0 +1,497 @@
+import { resolveThemePalette, ThemePalette } from './ThemePalette';
+import { CatPortrait } from '../../design/CatPortrait';
+
+function sendCardAction(owner: Object, actionType: string, step: number): void {
+  postCardAction(owner, {
+    action: 'message',
+    params: {
+      action: actionType,
+      step: step
+    }
+  });
+}
+
+function openMainApp(owner: Object, widgetId: string): void {
+  postCardAction(owner, {
+    action: 'router',
+    abilityName: 'EntryAbility',
+    params: {
+      fromWidget: true,
+      widget_id: widgetId
+    }
+  });
+}
+
+/**
+ * 模板 1：ring_counter（2×2）进度圆环 + 当前/目标 + 右下角 +1
+ */
+@Component
+export struct RingCounterCard {
+  @Prop title: string = '';
+  @Prop current: number = 0;
+  @Prop target: number = 8;
+  @Prop unit: string = '杯';
+  @Prop preset: string = 'plum_glass';
+  @Prop botId: string = '';
+  @Prop nextTriggerText: string = '';
+  @Prop accentColor: string = '';
+  @Prop actionType: string = 'increment';
+  @Prop step: number = 1;
+
+  private palette(): ThemePalette {
+    return resolveThemePalette(this.preset, this.accentColor);
+  }
+
+  build() {
+    if (this.botId === 'bot_cat') {
+      // 猫咪喂食专属卡：左侧/上方猫咪画像 + 喂食进度 + 下次饭点倒计时
+      Column() {
+        Row() {
+          Text(this.title)
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.palette().textPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          Text(this.nextTriggerText.length > 0 ? this.nextTriggerText : '待排期')
+            .fontSize(11)
+            .fontColor(this.palette().textSecondary)
+        }
+        .width('100%')
+
+        Row() {
+          CatPortrait({ dim: 62, furColor: '#F59E0B', hungry: true, showBowl: true })
+          Column({ space: 2 }) {
+            Row() {
+              Text(`${this.current}`).fontSize(32).fontWeight(FontWeight.Bold).fontColor(this.palette().textPrimary)
+              Text(` / ${this.target} 顿`).fontSize(12).fontColor(this.palette().textSecondary)
+            }
+            Text('今日已喂').fontSize(11).fontColor(this.palette().textSecondary).maxLines(1)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          .margin({ left: 8 })
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+
+        Row() {
+          Text(this.current >= this.target ? '吃够啦' : '还差一顿')
+            .fontSize(11)
+            .fontColor(this.palette().textSecondary)
+          Blank()
+          Text('+')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().buttonText)
+            .textAlign(TextAlign.Center)
+            .width(34)
+            .height(30)
+            .borderRadius(15)
+            .backgroundColor(this.palette().buttonBg)
+            .onClick(() => {
+              sendCardAction(this, this.actionType, this.step);
+            })
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .height('100%')
+      .padding(14)
+    } else {
+    Column() {
+      Text(this.title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.palette().textPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .alignSelf(ItemAlign.Start)
+
+      Stack() {
+        Progress({ value: this.current, total: Math.max(1, this.target), type: ProgressType.Ring })
+          .width(86)
+          .height(86)
+          .color(this.palette().accent)
+          .style({ strokeWidth: 9 })
+          .backgroundColor(this.palette().trackColor)
+        Column() {
+          Text(`${this.current}`)
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().textPrimary)
+          Text(`/ ${this.target} ${this.unit}`)
+            .fontSize(10)
+            .fontColor(this.palette().textSecondary)
+        }
+      }
+      .layoutWeight(1)
+
+      Row() {
+        Text('目标进度')
+          .fontSize(11)
+          .fontColor(this.palette().textSecondary)
+        Blank()
+        Text('+')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().buttonText)
+          .textAlign(TextAlign.Center)
+          .width(34)
+          .height(30)
+          .borderRadius(15)
+          .backgroundColor(this.palette().buttonBg)
+          .onClick(() => {
+            sendCardAction(this, this.actionType, this.step);
+          })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center)
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    }
+  }
+}
+
+/**
+ * 模板 2：quick_metric（2×2）超大数字 + 整卡点击 +1
+ */
+@Component
+export struct QuickMetricCard {
+  @Prop title: string = '';
+  @Prop current: number = 0;
+  @Prop unit: string = '次';
+  @Prop subtitle: string = '';
+  @Prop preset: string = 'minimal_gray';
+  @Prop accentColor: string = '';
+  @Prop actionType: string = 'increment';
+  @Prop step: number = 1;
+  @Prop widgetId: string = '';
+
+  private palette(): ThemePalette {
+    return resolveThemePalette(this.preset, this.accentColor);
+  }
+
+  build() {
+    Column() {
+      Row() {
+        Circle({ width: 10, height: 10 })
+          .backgroundColor(this.palette().accent)
+        Text(this.title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textSecondary)
+          .margin({ left: 6 })
+          .maxLines(1)
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Start)
+
+      Row() {
+        Text(`${this.current}`)
+          .fontSize(56)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().textPrimary)
+        Text(this.unit)
+          .fontSize(16)
+          .fontColor(this.palette().textSecondary)
+          .margin({ left: 6, top: 24 })
+          .alignSelf(ItemAlign.End)
+      }
+      .layoutWeight(1)
+      .alignItems(VerticalAlign.Center)
+
+      Text(this.subtitle)
+        .fontSize(12)
+        .fontColor(this.palette().textSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .alignSelf(ItemAlign.Start)
+    }
+    .width('100%')
+    .height('100%')
+    .padding(16)
+    .onClick(() => {
+      sendCardAction(this, this.actionType, this.step);
+    })
+  }
+}
+
+/**
+ * 模板 3：trend_bars（2×4）左侧大数值与目标 + 右侧 7 天柱状图 + +1
+ */
+@Component
+export struct TrendBarsCard {
+  @Prop title: string = '';
+  @Prop current: number = 0;
+  @Prop target: number = 50;
+  @Prop unit: string = '页';
+  @Prop trendJson: string = '[0,0,0,0,0,0,0]';
+  @Prop preset: string = 'midnight_blue';
+  @Prop accentColor: string = '';
+  @Prop step: number = 1;
+
+  private palette(): ThemePalette {
+    return resolveThemePalette(this.preset, this.accentColor);
+  }
+
+  private cachedBars: number[] = [0, 0, 0, 0, 0, 0, 0];
+  private cachedBarsJson: string = '';
+
+  private bars(): number[] {
+    // ForEach 里每根柱都会调用，缓存一次避免重复 JSON.parse
+    if (this.cachedBarsJson === this.trendJson) {
+      return this.cachedBars;
+    }
+    let result: number[] = [0, 0, 0, 0, 0, 0, 0];
+    try {
+      const arr = JSON.parse(this.trendJson) as number[];
+      if (Array.isArray(arr) && arr.length > 0) {
+        result = arr;
+      }
+    } catch (e) {
+      // 兜底走默认空柱
+    }
+    this.cachedBars = result;
+    this.cachedBarsJson = this.trendJson;
+    return result;
+  }
+
+  private barHeight(value: number, items: number[]): number {
+    let max = 1;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i] > max) {
+        max = items[i];
+      }
+    }
+    const ratio = Math.min(1, Math.max(0, value / max));
+    return Math.max(6, Math.round(ratio * 72));
+  }
+
+  build() {
+    Row() {
+      Column() {
+        Text(this.title)
+          .fontSize(13)
+          .fontColor(this.palette().textSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .alignSelf(ItemAlign.Start)
+        Row() {
+          Text(`${this.current}`)
+            .fontSize(38)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().textPrimary)
+          Text(` / ${this.target}${this.unit}`)
+            .fontSize(11)
+            .fontColor(this.palette().textSecondary)
+            .margin({ bottom: 7, left: 4 })
+        }
+        .layoutWeight(1)
+        .alignItems(VerticalAlign.Bottom)
+
+        Button('+1 记录')
+          .fontSize(12)
+          .fontColor(this.palette().buttonText)
+          .backgroundColor(this.palette().buttonBg)
+          .height(30)
+          .borderRadius(15)
+          .alignSelf(ItemAlign.Start)
+          .onClick(() => {
+            sendCardAction(this, 'increment', this.step);
+          })
+      }
+      .layoutWeight(1)
+      .height('100%')
+      .margin({ right: 14 })
+
+      Column() {
+        Text('近 7 天')
+          .fontSize(11)
+          .fontColor(this.palette().textSecondary)
+          .margin({ bottom: 8 })
+          .alignSelf(ItemAlign.End)
+        Row({ space: 8 }) {
+          ForEach(this.bars(), (val: number, index: number) => {
+            Column() {
+              Rect({ width: 14, height: this.barHeight(val, this.bars()) })
+                .backgroundColor(val > 0 ? this.palette().accent : this.palette().trackColor)
+                .radius(7)
+            }
+            .height(78)
+            .justifyContent(FlexAlign.End)
+          }, (val: number, index: number) => `${index}_${val}`)
+        }
+        .alignItems(VerticalAlign.Bottom)
+        .width('100%')
+        .justifyContent(FlexAlign.End)
+      }
+      .layoutWeight(1.3)
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding(16)
+  }
+}
+
+/**
+ * 模板 4：brief_insight（2×4）Bot 身份 + AI 一句话建议 + 2 条关键数据 + 手动刷新
+ */
+@Component
+export struct BriefInsightCard {
+  @Prop title: string = '';
+  @Prop insight: string = '';
+  @Prop subtitle: string = '';
+  @Prop unit: string = '';
+  @Prop current: number = 0;
+  @Prop preset: string = 'cream_white';
+  @Prop accentColor: string = '';
+  @Prop widgetId: string = '';
+
+  private palette(): ThemePalette {
+    return resolveThemePalette(this.preset, this.accentColor);
+  }
+
+  build() {
+    Column() {
+      Row() {
+        Circle({ width: 26, height: 26 })
+          .backgroundColor(this.palette().accent)
+        Text(this.title)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+          .margin({ left: 8 })
+        Blank()
+        Text('刷新')
+          .fontSize(11)
+          .fontColor(this.palette().accent)
+          .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+          .backgroundColor(this.palette().trackColor)
+          .borderRadius(10)
+          .onClick(() => {
+            sendCardAction(this, 'refresh', 1);
+          })
+      }
+      .width('100%')
+
+      Text(this.insight)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.palette().textPrimary)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+        .margin({ top: 10 })
+        .layoutWeight(1)
+
+      Row({ space: 16 }) {
+        Text(`当前 ${this.current} ${this.unit}`)
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textSecondary)
+        Text(this.subtitle)
+          .fontSize(11)
+          .fontColor(this.palette().textSecondary)
+          .maxLines(1)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .padding(16)
+    .onClick(() => {
+      openMainApp(this, this.widgetId);
+    })
+  }
+}
+
+/**
+ * SDUI 分发器：卡片入口组件只负责接收 LocalStorage 原始字段，再交给对应原子模板。
+ * 后续接入 LLM 新模板时，只需扩展 WidgetTemplate + 在此注册分支。
+ */
+@Component
+export struct WidgetSduiRenderer {
+  @Prop template: string = 'ring_counter';
+  @Prop widgetId: string = '';
+  @Prop botId: string = '';
+  @Prop nextTriggerText: string = '';
+  @Prop title: string = '喝水打卡';
+  @Prop preset: string = 'plum_glass';
+  @Prop accentColor: string = '';
+  @Prop current: number = 0;
+  @Prop target: number = 8;
+  @Prop unit: string = '杯';
+  @Prop subtitle: string = '';
+  @Prop insight: string = '';
+  @Prop trendJson: string = '[0,0,0,0,0,0,0]';
+  @Prop actionType: string = 'increment';
+  @Prop step: number = 1;
+
+  build() {
+    Column() {
+      if (this.template === 'ring_counter') {
+        RingCounterCard({
+          title: this.title,
+          botId: this.botId,
+          nextTriggerText: this.nextTriggerText,
+          current: this.current,
+          target: this.target,
+          unit: this.unit,
+          preset: this.preset,
+          accentColor: this.accentColor,
+          actionType: this.actionType,
+          step: this.step
+        })
+      } else if (this.template === 'quick_metric') {
+        QuickMetricCard({
+          title: this.title,
+          current: this.current,
+          unit: this.unit,
+          subtitle: this.subtitle,
+          preset: this.preset,
+          accentColor: this.accentColor,
+          actionType: this.actionType,
+          step: this.step,
+          widgetId: this.widgetId
+        })
+      } else if (this.template === 'trend_bars') {
+        TrendBarsCard({
+          title: this.title,
+          current: this.current,
+          target: this.target,
+          unit: this.unit,
+          trendJson: this.trendJson,
+          preset: this.preset,
+          accentColor: this.accentColor,
+          step: this.step
+        })
+      } else {
+        BriefInsightCard({
+          title: this.title,
+          insight: this.insight,
+          subtitle: this.subtitle,
+          unit: this.unit,
+          current: this.current,
+          preset: this.preset,
+          accentColor: this.accentColor,
+          widgetId: this.widgetId
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .linearGradient({
+      angle: 135,
+      colors: [
+        [resolveThemePalette(this.preset, this.accentColor).bgStart, 0.0],
+        [resolveThemePalette(this.preset, this.accentColor).bgEnd, 1.0]
+      ]
+    })
+  }
+}

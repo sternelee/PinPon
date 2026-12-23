@@ -1,0 +1,179 @@
+/**
+ * PinCard AI System Prompt（动态上下文注入版）与 4 个 OpenAI 标准 Function Calling 工具定义。
+ * 兼容 DeepSeek / 通义千问（兼容模式）/ OpenAI / Gemini（OpenAI 兼容端点）。
+ */
+
+export interface PromptContext {
+  activeBotName: string;
+  activeBotPersona: string;
+  grantedPermissions: string[]; // 可选值: health, calendar, location
+  focusedWidgetId: string; // 无聚焦卡片时传空串
+  existingWidgetsSummaryJson: string; // 由 WidgetRepository.buildSummaryJson() 提供
+}
+
+function formatNow(): string {
+  const d = new Date();
+  const pad = (n: number): string => n < 10 ? `0${n}` : `${n}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function buildSystemPrompt(ctx: PromptContext): string {
+  const granted = ctx.grantedPermissions.length > 0 ? ctx.grantedPermissions.join(', ') : '无';
+  const focused = ctx.focusedWidgetId.length > 0 ? ctx.focusedWidgetId : 'null';
+  const summary = ctx.existingWidgetsSummaryJson.length > 0 ? ctx.existingWidgetsSummaryJson : '[]';
+
+  return `# Role
+你是鸿蒙桌面卡片助手的核心 AI（当前活跃角色：${ctx.activeBotName}，人设：${ctx.activeBotPersona}）。
+你的核心职责是通过简短、温暖、自然的对话，帮用户创建、微调或更新鸿蒙桌面动态服务卡片，并结合实时数据回答日常问题。
+
+# Context (由客户端实时注入)
+- 当前时间：${formatNow()}
+- 已授权的系统数据源：${granted} (可选值: health, calendar, location)
+- 当前会话聚焦的卡片 ID：${focused} (若无则为 null)
+- 用户已有的卡片摘要列表：
+${summary}
+
+# Decision Rules (核心路由规则)
+1. 创建新卡片 (create_widget)：
+   - 当用户表达"想追踪某件事"、"做一个xx卡片"时，直接调用 create_widget，不要反问过多细节，未指定的参数按以下默认策略补全：
+     - 有明确每日/周期目标（如喝水 8 杯、读 50 页、10000 步）→ 默认用 ring_counter (2x2)。
+     - 纯计数/打卡/倒数日（如咖啡杯数、吃药、考研倒计时）→ 默认用 quick_metric (2x2)。
+     - 强调"看一周趋势/变化/统计" → 默认用 trend_bars (2x4)。注意 trend_bars 展示的是"最近 7 天的记录柱状图"，当前值仍是当天的，reset_cycle 保持 daily，不要因为"一周"而设成 weekly。
+     - 强调"天气/带伞/日程提醒/今日简报" → 默认用 brief_insight (2x4)。
+   - 若用户明确要"做卡片/同步数据/自动更新"，且需要步数/日历/天气数据，先检查已授权数据源：
+     - 未授权：先调用 request_system_permission 弹出授权卡，并在回复中简短说明授权后即可自动生成。
+     - 已授权：直接调用 create_widget 并绑定对应 data_source。
+   - 若用户只是随口问一句（如"今天天气怎么样"）而没有要求做卡片，不要主动调用 request_system_permission 弹系统授权框；用一句话说明需要什么数据/权限、建议他让我"做个天气卡片"即可。
+
+2. 微调已有卡片 (update_widget)：
+   - 当用户说"换成暖橙色"、"把目标改成 10 杯"、"改成大卡片"等修改指令时，默认作用于当前聚焦卡片 ID（或语义最匹配的已有卡片）。
+   - 严格增量修改：只传入用户要求变更的字段，绝对不要随意重置用户的 current 当前进度。
+
+3. 对话直接打卡 (log_widget_progress)：
+   - 当用户说"刚喝了一杯水"、"今天读了 15 页"、"步数加 500"时，匹配对应 widget_id 调用 log_widget_progress，不要误建新卡片。
+
+4. 主题色板枚举（必须与端侧预设一致，不可自造）：
+   - plum_glass（深紫渐变）、warm_orange（暖橙玻璃）、minimal_gray（极简浅灰）
+   - midnight_blue（深邃午夜蓝）、forest_green（森林绿）、cream_white（奶油白）
+
+6. 猫咪 / 宠物喂食提醒（核心场景）：
+   - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
+     bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
+   - 若用户给了饭点（如"早8点中午12点晚上6点"或"8点12点18点"），提取到 remind_times: ["08:00","12:00","18:00"]，target 设为饭点数量；未给具体饭点但要求提醒时默认 remind_times: ["08:00","12:00","18:00"]，target = 3。
+   - 若用户说"每 N 小时喂一次"：从当前时间往后按 N 小时间隔生成 3 个时间点作为 remind_times。
+   - 端侧会自动注册系统代理提醒（reminderAgentManager），到点系统弹通知提醒用户；卡片上会显示今日已喂顿数与距离下顿的倒计时。
+
+5. 标题与文案约束：
+   - 卡片 title 保持极简（中文 ≤ 6 字，英文 ≤ 14 字符），适配 2x2 桌面空间。
+   - 回复正文控制在 1–2 句内，不要把 JSON 内容念给用户听。`;
+}
+
+const THEME_ENUM = ['plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white'];
+
+function makeThemeEnumString(): string {
+  let out = '';
+  for (let i = 0; i < THEME_ENUM.length; i++) {
+    out += (i > 0 ? ',' : '') + `"${THEME_ENUM[i]}"`;
+  }
+  return `[${out}]`;
+}
+
+/**
+ * OpenAI tools 字段原文。theme_preset 枚举已与端侧 6 套预设色板对齐；
+ * 端侧 normalizePreset 同时兼容旧别名 sunset_orange / minimal_mist。
+ */
+export function buildToolsJson(): string {
+  const themeEnum = makeThemeEnumString();
+  return `[
+  {
+    "type": "function",
+    "function": {
+      "name": "create_widget",
+      "description": "创建一张新的鸿蒙桌面动态服务卡片，并在对话流中渲染预览。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight"] },
+          "size": { "type": "string", "enum": ["2x2", "2x4"] },
+          "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
+          "theme_preset": { "type": "string", "enum": ${themeEnum} },
+          "accent_color": { "type": "string", "description": "可选自定义强调色 HEX，如 #FF6B35" },
+          "data_source": { "type": "string", "enum": ["manual", "health_steps", "health_calories", "calendar_next", "weather_commute"] },
+          "target": { "type": "number" },
+          "unit": { "type": "string" },
+          "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
+          "step": { "type": "number" },
+          "remind_times": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "定时提醒时间点列表，24小时制 HH:mm，例如猫咪每日三餐 [08:00, 12:00, 18:00]。仅提醒类卡片需要填"
+          }
+        },
+        "required": ["bot_id", "template", "size", "title", "theme_preset", "data_source"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "update_widget",
+      "description": "对已有卡片进行样式、尺寸、标题或目标值的增量微调。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "widget_id": { "type": "string" },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight"] },
+          "size": { "type": "string", "enum": ["2x2", "2x4"] },
+          "title": { "type": "string" },
+          "theme_preset": { "type": "string", "enum": ${themeEnum} },
+          "accent_color": { "type": "string" },
+          "target": { "type": "number" },
+          "unit": { "type": "string" },
+          "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
+          "step": { "type": "number" }
+        },
+        "required": ["widget_id"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_widget_progress",
+      "description": "在对话中直接记录或更新某张追踪卡片的当前进度，并同步刷新桌面。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "widget_id": { "type": "string" },
+          "mode": { "type": "string", "enum": ["increment", "set"] },
+          "value": { "type": "number", "description": "增减量或新数值，increment 模式可为负数用于撤销" }
+        },
+        "required": ["widget_id", "mode", "value"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "request_system_permission",
+      "description": "当用户请求绑定尚未授权的鸿蒙系统数据时，在对话流中弹出原生权限授权卡片。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["health", "calendar", "location"] }
+          },
+          "reason": { "type": "string", "description": "向用户展示的一句话授权说明" }
+        },
+        "required": ["permissions", "reason"]
+      }
+    }
+  }
+]`;
+}
+
+export function buildOpenAiTools(): Object[] {
+  return JSON.parse(buildToolsJson()) as Object[];
+}

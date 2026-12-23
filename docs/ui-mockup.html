@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PinCard UI Prototype</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, "PingFang SC", "HarmonyOS Sans SC", sans-serif;
+    background: #f2efe9; color: #1c1a19;
+    margin: 0; padding: 0; background: #fbf9f6;
+  }
+  .phone {
+    width: 390px; height: 844px; background: #fbf9f6; border-radius: 0;
+    box-shadow: none; position: relative; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .statusbar {
+    height: 46px; display: flex; justify-content: space-between; align-items: center;
+    padding: 0 26px; font-size: 13px; font-weight: 600; flex-shrink: 0;
+  }
+  .notch { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 112px; height: 30px; background: #000; border-radius: 18px; }
+  .view { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+
+  /* Onboarding */
+  .welcome { background: linear-gradient(180deg, #f3f0fa 0%, #fff6ef 100%); flex: 1; display: flex; flex-direction: column; align-items: center; padding: 70px 0 36px; }
+  .wall { display: grid; grid-template-columns: repeat(3, 92px); gap: 10px; transform: perspective(600px) rotateX(24deg); margin-bottom: auto; }
+  .wtile { height: 76px; border-radius: 20px; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; box-shadow: 0 10px 20px rgba(0,0,0,0.14); font-size: 17px; }
+  .welcome h1 { font-size: 22px; margin-bottom: 10px; }
+  .welcome p { font-size: 13px; line-height: 20px; color: #8e8a86; text-align: center; width: 82%; margin-bottom: 34px; }
+  .btn-white { width: 86%; height: 50px; border: none; border-radius: 26px; background: #fff; font-size: 15px; font-weight: 500; box-shadow: 0 8px 20px rgba(0,0,0,0.06); cursor: pointer; }
+  .btn-dark { width: 86%; height: 52px; border: none; border-radius: 28px; background: #241e24; color: #fff; font-size: 15px; cursor: pointer; }
+
+  .botselect { flex: 1; display: flex; flex-direction: column; align-items: center; transition: background 0.4s; }
+  .bs-nav { width: 100%; display: flex; justify-content: space-between; padding: 14px 20px; font-size: 14px; }
+  .bs-title { margin-top: 18px; text-align: center; }
+  .bs-title h2 { font-size: 44px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.05; margin-bottom: 6px; }
+  .bs-title span { font-size: 13px; color: #8e8a86; }
+  .quote { margin-top: auto; font-size: 11px; color: #5c5854; background: rgba(255,255,255,0.75); padding: 8px 14px; border-radius: 16px; }
+  .big-bot { margin: 16px 0 auto; }
+  .pill-add { font-size: 13px; font-weight: 500; background: #e5e0da; padding: 11px 22px; border-radius: 22px; cursor: pointer; border: none; }
+  .hint { font-size: 11px; color: #8e8a86; margin: 22px 0 12px; }
+  .bot-dots { display: flex; gap: 14px; margin-bottom: 20px; }
+  .bot-dot { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .bot-dot.active { background: #fff; border: 2px solid #1c1a19; }
+  .done-wrap { width: 100%; display: flex; justify-content: center; margin-bottom: 26px; }
+
+  /* Chat */
+  .chat { flex: 1; display: flex; flex-direction: column; background: linear-gradient(180deg, #f4effa 0%, #fbf9f6 28%, #fbf9f6 100%); }
+  .bot-bar { padding: 8px 16px 6px; display: flex; align-items: center; justify-content: space-between; }
+  .bot-tabs { display: flex; gap: 14px; align-items: flex-end; }
+  .btab { display: flex; flex-direction: column; align-items: center; cursor: pointer; opacity: 0.5; font-size: 10px; color: #1c1a19; gap: 2px; }
+  .btab.active { opacity: 1; }
+  .badge { font-size: 10px; background: #f0ece6; padding: 3px 8px; border-radius: 8px; color: #8e8a86; cursor: pointer; }
+  .msgs { flex: 1; overflow-y: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .msg-ai { font-size: 13.5px; line-height: 21px; color: #2b2826; }
+  .msg-user { align-self: flex-end; background: #241e24; color: #fff; font-size: 12px; padding: 8px 13px; border-radius: 16px; max-width: 78%; }
+  .tool-label { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: #1c1a19; }
+  .card { background: linear-gradient(135deg, #6b1148 0%, #2a0624 100%); border-radius: 28px; padding: 20px; color: #fff; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 16px 28px rgba(107,17,72,0.26); }
+  .card.wide { aspect-ratio: 2 / 1; }
+  .card .t { font-size: 15px; opacity: 0.92; }
+  .card .num { font-size: 48px; font-weight: 500; letter-spacing: 1.5px; line-height: 1; }
+  .card .of { font-size: 13px; color: #d8bfd8; margin-left: 8px; vertical-align: bottom; padding-bottom: 5px; }
+  .card .bar { height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+  .card .bar > i { display: block; height: 100%; background: #fff; border-radius: 2px; }
+  .card-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .pin-btn { background: #2fa8f5; color: #fff; border: none; border-radius: 18px; padding: 9px 16px; font-size: 12px; font-weight: 600; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  .muted { font-size: 11px; color: #a19c96; }
+  .perm-card { background: #fff; border-radius: 22px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.05); }
+  .perm-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .perm-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 12px; }
+  .connect { background: #241e24; color: #fff; border: none; border-radius: 14px; padding: 6px 14px; font-size: 11px; cursor: pointer; }
+
+  .chips { display: flex; gap: 8px; padding: 6px 16px; overflow-x: auto; flex-shrink: 0; }
+  .chip { font-size: 11px; color: #5c5854; background: #fff; border: 1px solid #efece8; padding: 7px 12px; border-radius: 16px; white-space: nowrap; cursor: pointer; }
+  .input-wrap { padding: 8px 14px 6px; }
+  .input-box { background: #fff; border-radius: 26px; height: 48px; display: flex; align-items: center; padding: 0 16px; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.05); }
+  .input-box input { border: none; outline: none; flex: 1; font-size: 13px; background: transparent; }
+  .input-box .send { background: #241e24; color: #fff; border: none; border-radius: 14px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+
+  .tab-rail { width: 92%; margin: 0 auto 16px; height: 42px; background: #f1ede8; border-radius: 22px; padding: 4px; display: flex; flex-shrink: 0; }
+  .seg { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #8e8a86; border-radius: 19px; cursor: pointer; }
+  .seg.on { background: #241e24; color: #fff; }
+
+  /* Thinking overlay */
+  .thinking { position: absolute; inset: 0; background: #fdfcfb; z-index: 20; display: flex; flex-direction: column; }
+  .th-head { padding: 18px 18px 0; display: flex; gap: 10px; font-size: 14px; cursor: pointer; }
+  .th-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding-bottom: 90px; }
+  .th-label { font-size: 14px; color: #8e8a86; }
+
+  /* Widgets & detail */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px; overflow-y: auto; }
+  .grid2 .card { padding: 14px; border-radius: 24px; }
+  .grid2 .card .num { font-size: 32px; }
+  .grid2 .card .t { font-size: 13px; }
+  .meta { display: flex; justify-content: space-between; font-size: 10px; color: #a19c96; padding: 0 4px; }
+  .detail { position: absolute; inset: 0; background: #fbf9f6; z-index: 10; display: flex; flex-direction: column; }
+  .det-nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 8px; font-size: 15px; font-weight: 500; }
+  .det-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 0 32px; }
+  .det-mid .card { width: 100%; }
+.det-mid { padding: 0 40px; }
+  .add1 { background: #fff; border: none; border-radius: 22px; padding: 11px 22px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 20px rgba(0,0,0,0.08); cursor: pointer; }
+  .det-foot { display: flex; padding: 10px 16px 28px; text-align: center; }
+  .det-act { flex: 1; font-size: 11px; color: #8e8a86; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+
+  .toast { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(36,30,36,0.9); color: #fff; font-size: 12px; padding: 8px 16px; border-radius: 18px; z-index: 50; display: none; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="notch"></div>
+  <div class="statusbar"><span>9:41</span><span>5G ▰</span></div>
+  <div class="view" id="view"></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+const bots = [
+  { id:'bot_habit', name:'Pip', tag:'Daily habits', quote:'One glass of water at a time?', bg:'#f9dfc0', b:'#c96a2b', type:'pip' },
+  { id:'bot_fitness', name:'Milo', tag:'Fitness', quote:"Let's get those steps in.", bg:'#d9e9ff', b:'#4c7df0', type:'milo' },
+  { id:'bot_weather', name:'晴雨', tag:'Weather', quote:'Should I take an umbrella today?', bg:'#ece4ff', b:'#9b6bef', type:'nova' },
+  { id:'bot_calendar', name:'日程', tag:'Calendar', quote:'How does my day look?', bg:'#fff0d4', b:'#f59e0b', type:'cal' }
+];
+function svgBot(b, s) {
+  if (b.type === 'pip') return `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><ellipse cx="50" cy="87" rx="24" ry="4" fill="rgba(0,0,0,0.08)"/><ellipse cx="56" cy="22" rx="13" ry="6" fill="#e8863c" transform="rotate(-26 56 22)"/><ellipse cx="45" cy="23" rx="11" ry="5.5" fill="#d9732b" transform="rotate(-30 45 23)"/><path d="M27 32 L73 32 C77 52 73 82 50 84 C27 82 23 52 27 32Z" fill="${b.b}"/><rect x="23" y="27" width="54" height="10" rx="5" fill="#ec9957"/><circle cx="40" cy="52" r="2.8" fill="#1f130c"/><circle cx="60" cy="52" r="2.8" fill="#1f130c"/><path d="M46 57 Q50 61 54 57" stroke="#1f130c" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="35" cy="57" r="4" fill="rgba(255,160,120,0.3)"/><circle cx="65" cy="57" r="4" fill="rgba(255,160,120,0.3)"/></svg>`;
+  if (b.type === 'milo') return `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="26" ry="4" fill="rgba(0,0,0,0.08)"/><rect x="14" y="26" width="16" height="48" rx="8" fill="#2d55c4"/><rect x="70" y="26" width="16" height="48" rx="8" fill="#2d55c4"/><rect x="20" y="44" width="60" height="12" rx="6" fill="${b.b}"/><rect x="18" y="22" width="20" height="56" rx="10" fill="${b.b}"/><rect x="62" y="22" width="20" height="56" rx="10" fill="${b.b}"/><rect x="23" y="28" width="7" height="34" rx="3.5" fill="#8fb5ff"/><rect x="67" y="28" width="7" height="34" rx="3.5" fill="#8fb5ff"/><circle cx="45" cy="49" r="2.6" fill="#1e293b"/><circle cx="55" cy="49" r="2.6" fill="#1e293b"/><path d="M46 54 Q50 57 54 54" stroke="#1e293b" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 100 100"><ellipse cx="50" cy="88" rx="24" ry="4" fill="rgba(0,0,0,0.08)"/><ellipse cx="50" cy="52" rx="30" ry="32" fill="${b.b}"/><ellipse cx="53" cy="18" rx="8" ry="4.5" fill="#c4b5fd" transform="rotate(-28 53 18)"/><circle cx="42" cy="50" r="2.8" fill="#1f130c"/><circle cx="58" cy="50" r="2.8" fill="#1f130c"/><path d="M46 56 Q50 60 54 56" stroke="#1f130c" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+}
+
+let state = { screen: 'onboard', step: 0, botIdx: 0, added: ['bot_habit'], tab: 0, thinking: false, messages: [], widgets: [
+  { id:'w1', title:'Pages read', template:'ring_counter', size:'2x2', current:14, target:50, onScreen:false, theme:'plum' },
+  { id:'w2', title:'Coffee', template:'quick_metric', size:'2x2', current:2, target:3, onScreen:false, theme:'orange' },
+  { id:'w3', title:'Focus week', template:'trend_bars', size:'2x4', current:14, target:25, onScreen:false, theme:'blue' }
+], detail: null, activeBot: 'all', sheetWidget: null };
+
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(() => el.style.display='none', 1800); }
+
+function gradFor(t) {
+  if (t === 'orange') return 'linear-gradient(135deg,#fb923c 0%,#c2410c 100%)';
+  if (t === 'blue') return 'linear-gradient(135deg,#1e3a8a 0%,#0f172a 100%)';
+  if (t === 'green') return 'linear-gradient(135deg,#166534 0%,#052e16 100%)';
+  return 'linear-gradient(135deg,#6b1148 0%,#2a0624 100%)';
+}
+function widgetHtml(w, compact) {
+  const shadow = w.theme==='orange' ? 'rgba(251,146,60,0.24)' : (w.theme==='blue' ? 'rgba(30,58,138,0.25)' : 'rgba(107,17,72,0.26)');
+  return `<div class="card ${w.size==='2x4'?'wide':''}" style="aspect-ratio:${compact?'1':(w.size==='2x4'?'2/1':'1')};background:${gradFor(w.theme)};box-shadow:0 16px 28px ${shadow}">
+    <div class="t">${w.title}</div>
+    <div><span class="num">${w.current}</span><span class="of">of ${w.target}</span></div>
+    <div class="bar"><i style="width:${Math.min(100, Math.round(w.current/w.target*100))}%"></i></div>
+  </div>`;
+}
+
+function render() {
+  const v = document.getElementById('view');
+  if (state.screen === 'onboard') {
+    if (state.step === 0) {
+      v.innerHTML = `<div class="welcome">
+        <div class="wall">
+          <div class="wtile" style="background:#e11d48">♥</div>
+          <div class="wtile" style="background:#6b1148">4/8</div>
+          <div class="wtile" style="background:#16a34a">9/10</div>
+          <div class="wtile" style="background:#0ea5e9">☂ 22°</div>
+          <div class="wtile" style="background:#c96a2b">Pip</div>
+          <div class="wtile" style="background:#7c3aed">14/50</div>
+        </div>
+        <h1>Welcome to PinCard.</h1>
+        <p>Choose your bots and tell them what to track. They'll help you build widgets on your desktop.</p>
+        <button class="btn-white" onclick="state.step=1;render()">Continue</button>
+      </div>`;
+    } else {
+      const b = bots[state.botIdx];
+      const isAdded = state.added.includes(b.id);
+      v.innerHTML = `<div class="botselect" style="background:linear-gradient(180deg, ${b.bg} 0%, #fff 82%)">
+        <div class="bs-nav"><span onclick="state.step=0;render()" style="cursor:pointer;font-size:22px;line-height:16px">‹</span><span onclick="finishOnboard()" style="color:#8e8a86;cursor:pointer">Skip</span></div>
+        <div class="bs-title"><h2>${b.name}</h2><br><span>${b.tag}</span></div>
+        <div class="quote">“${b.quote}”</div>
+        <div class="big-bot">${svgBot(b, 160)}</div>
+        <button class="pill-add" onclick="toggleAdd('${b.id}')">${isAdded ? '✓ Added' : '+ Add ' + b.name}</button>
+        <div class="hint">Tap a bot to meet them. Pick as many as you like.</div>
+        <div class="bot-dots">${bots.map((x,i)=>`<div class="bot-dot ${i===state.botIdx?'active':''}" onclick="state.botIdx=${i};render()">${svgBot(x,30)}</div>`).join('')}</div>
+        <div class="done-wrap"><button class="btn-dark" onclick="finishOnboard()">Done</button></div>
+      </div>`;
+    }
+    return;
+  }
+
+  if (state.tab === 0) {
+    v.innerHTML = `<div class="chat">
+      <div class="bot-bar">
+        <span style="font-size:18px;cursor:pointer">≡</span>
+        <div class="bot-tabs">
+          <div class="btab ${state.activeBot==='bot_fitness'?'active':''}" onclick="state.activeBot='bot_fitness';render()">${svgBot(bots[1], state.activeBot==='bot_fitness'?38:30)}${state.activeBot==='bot_fitness'?'<span>Milo</span>':''}</div>
+          <div class="btab ${state.activeBot==='all'?'active':''}" onclick="state.activeBot='all';render()">${svgBot({...bots[2], b:'#8b5cf6', type:'nova'}, state.activeBot==='all'?40:32)}<span>PinCard</span></div>
+          <div class="btab ${state.activeBot==='bot_habit'?'active':''}" onclick="state.activeBot='bot_habit';render()">${svgBot(bots[0], state.activeBot==='bot_habit'?38:30)}${state.activeBot==='bot_habit'?'<span>Pip</span>':''}</div>
+        </div>
+        <span class="badge" onclick="toast('Demo 模拟模式开启中')">Demo</span>
+      </div>
+      <div class="msgs" id="msgs">
+        ${state.messages.map(m => {
+          if (m.role === 'user') return `<div class="msg-user">${m.text}</div>`;
+          if (m.widget) return `<div class="msg-ai">${m.text}</div><div onclick="openSheet('${m.widget.id}')" style="cursor:pointer;background:#fff;border-radius:14px;padding:11px 12px;font-size:12px;display:flex;align-items:center;gap:8px;margin-top:4px;box-shadow:0 2px 8px rgba(0,0,0,0.03)"><span>▣</span><b>Make widget</b><span style="color:#8e8a86">· ${m.widget.title}</span><span style="margin-left:auto;color:#c4c0bc">›</span></div>`;
+          if (m.perm) return `<div class="msg-ai">先授权一下系统数据，我马上帮你把卡片做出来～</div><div class="perm-card"><div class="perm-head"><span>PinCard wants access</span><span>×</span></div><div class="perm-row"><span>📅 Calendar <span class="muted">· 日程提醒</span></span><button class="connect" onclick="toast('已授权 Calendar')">Connect</button></div><div class="perm-row"><span>♥ Health <span class="muted">· 步数与热量</span></span><button class="connect" onclick="toast('已授权 Health')">Connect</button></div></div>`;
+          return `<div class="msg-ai">${m.text}</div>`;
+        }).join('')}
+      </div>
+      <div class="chips">
+        <div class="chip" onclick="sendText('做个喝水卡片，每天8杯')">做个喝水卡片</div>
+        <div class="chip" onclick="sendText('Make a water tracker widget')">Make a water tracker</div>
+        <div class="chip" onclick="sendText('换个暖橙色')">换个暖橙色</div>
+      </div>
+      <div class="input-wrap"><form class="input-box" onsubmit="event.preventDefault();const i=this.querySelector('input');if(i.value.trim())sendText(i.value)">
+        <span style="color:#8e8a86;font-size:20px">+</span>
+        <input placeholder="Message PinCard..." id="msgInput">
+        <button class="send" type="submit">↑</button>
+      </form></div>
+    </div>`;
+    const ms = document.getElementById('msgs'); if (ms) ms.scrollTop = ms.scrollHeight;
+  } else if (state.tab === 1) {
+    v.innerHTML = `<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:18px 20px 8px;display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:28px;font-weight:700">Widgets</span><span class="muted">${state.widgets.length} saved</span></div>
+      <div class="grid2">
+        ${state.widgets.map(w=>`<div style="cursor:pointer" onclick="openDetail('${w.id}')"><div style="aspect-ratio:1">${widgetHtml({...w,size:'2x2'},true)}</div><div class="meta"><span style="color:${w.onScreen?'#22c55e':'#a19c96'}">${w.onScreen?'● On screen':'Draft'}</span><span>${w.size}</span></div></div>`).join('')}
+      </div>
+    </div>`;
+    if (state.detail) {
+      const w = state.widgets.find(x=>x.id===state.detail);
+      v.innerHTML += `<div class="detail">
+        <div class="det-nav"><span style="font-size:26px;font-weight:300;cursor:pointer" onclick="state.detail=null;render()">‹</span><span>${w.title}</span><span style="color:#8e8a86">···</span></div>
+        <div class="det-mid">${widgetHtml(w)}<button class="add1" onclick="addOne('${w.id}')">+ Add 1</button></div>
+        <div class="det-foot">
+          <div class="det-act" onclick="toast('去对话里说「换成暖橙色」微调')"><span style="font-size:18px;color:#1c1a19">▦</span>Edit</div>
+          <div class="det-act" onclick="toast('关联 Bot：滴答 Pip')"><span style="font-size:18px;color:#1c1a19">🔗</span>Link bot</div>
+          <div class="det-act" onclick="pinWidget('${w.id}')"><span style="font-size:18px;color:#1c1a19">⊞</span><span style="color:#2fa8f5">Home Screen</span></div>
+        </div>
+      </div>`;
+    }
+  } else {
+    v.innerHTML = `<div style="flex:1;overflow-y:auto;padding:18px 16px">
+      <div style="font-size:28px;font-weight:700;margin-bottom:4px;padding:0 4px">Routines</div>
+      <div class="muted" style="margin-bottom:16px;padding:0 4px">Keep your cards fresh without opening the app.</div>
+      ${[['↺','Daily reset at 00:00','喝水、咖啡等每日计数自动归零',true],['◷','Water reminder','每 2 小时提醒一次',false],['◷','8:00 AM commute brief','晴雨 · 天气与穿衣建议',true],['🎙','XiaoYi shortcut','“小艺，喝了一杯水”直接打卡',false]].map((r,i)=>`<div style="background:#fff;border-radius:20px;padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px"><div style="width:36px;height:36px;border-radius:12px;background:#fbf9f6;display:flex;align-items:center;justify-content:center">${r[0]}</div><div style="flex:1"><div style="font-size:14px;font-weight:500">${r[1]}</div><div class="muted" style="margin-top:3px">${r[2]}</div></div><div onclick="toast('已切换例程开关')" style="width:44px;height:26px;border-radius:13px;background:${r[3]?'#241e24':'#e5e5e5'};position:relative;cursor:pointer"><i style="position:absolute;top:3px;${r[3]?'left:21px':'left:3px'};width:20px;height:20px;border-radius:10px;background:#fff"></i></div></div>`).join('')}
+    </div>`;
+  }
+
+  v.innerHTML += `<div class="tab-rail">
+    <div class="seg ${state.tab===0?'on':''}" onclick="switchTab(0)">◉ &nbsp;Chat</div>
+    <div class="seg ${state.tab===1?'on':''}" onclick="switchTab(1)">▦ &nbsp;Widgets</div>
+    <div class="seg ${state.tab===2?'on':''}" onclick="switchTab(2)">◷ &nbsp;Routines</div>
+  </div>`;
+
+  if (state.sheetWidget) {
+    const w = state.widgets.find(x=>x.id===state.sheetWidget);
+    const sh = document.createElement('div');
+    sh.style.cssText = 'position:absolute;inset:0;z-index:30;background:rgba(0,0,0,0.2);display:flex;align-items:flex-end';
+    sh.onclick = (e) => { if (e.target === sh) { state.sheetWidget = null; render(); } };
+    sh.innerHTML = `<div style="width:100%;background:#fbf9f6;border-radius:28px 28px 0 0;padding:0 0 28px">
+      <div style="width:38px;height:4px;border-radius:2px;background:#d6d3d1;margin:10px auto 12px"></div>
+      <div style="display:flex;justify-content:space-between;padding:0 22px;font-size:12px;color:#8e8a86"><span>✦ PinCard</span><span onclick="state.sheetWidget=null;render()" style="font-size:20px;cursor:pointer;line-height:14px">×</span></div>
+      <div style="padding:4px 22px 18px"><div style="font-size:24px;font-weight:700">Your widget</div><div class="muted" style="margin-top:6px">Check your cards any time in PinCard.</div></div>
+      <div style="width:68%;margin:0 auto">${widgetHtml(w)}</div>
+      <div style="display:flex;justify-content:center;gap:5px;margin:20px 0"><i style="width:6px;height:6px;border-radius:3px;background:#1c1a19"></i><i style="width:6px;height:6px;border-radius:3px;background:#d6d3d1"></i><i style="width:6px;height:6px;border-radius:3px;background:#d6d3d1"></i></div>
+      <div style="width:88%;margin:0 auto;background:#2fa8f5;color:#fff;text-align:center;padding:15px 0;border-radius:28px;font-size:15px;font-weight:500;cursor:pointer" onclick="pinWidget('${w.id}');state.sheetWidget=null;render()">⊕ &nbsp;Add widget</div>
+    </div>`;
+    v.appendChild(sh);
+  }
+  if (state.thinking) {
+    const ov = document.createElement('div');
+    ov.className = 'thinking';
+    ov.innerHTML = `<div class="th-head" onclick="cancelThinking()"><span>←</span><span>Cancel</span></div><div class="th-body"><canvas id="dotCanvas" width="210" height="210"></canvas><div class="th-label">Thinking it through</div></div>`;
+    v.appendChild(ov);
+    startDots();
+  }
+}
+
+let dotTimer = null, phase = 0, prog = 0;
+function startDots() {
+  clearInterval(dotTimer); prog = 0;
+  const draw = () => {
+    const c = document.getElementById('dotCanvas'); if (!c) { clearInterval(dotTimer); return; }
+    const ctx = c.getContext('2d'); ctx.clearRect(0,0,210,210);
+    ctx.fillStyle = '#ededf0';
+    for (let r=4;r<36;r++) for (let col=4;col<36;col++) { ctx.beginPath(); ctx.arc(26+col*4.4, 26+r*4.4, 0.8, 0, Math.PI*2); ctx.fill(); }
+    prog = Math.min(1, prog + 0.05);
+    if (Math.floor(prog*100) % 25 === 0) {}
+    const e = 1 - Math.pow(1 - prog, 3);
+    for (let i=0;i<180;i++) {
+      const a = (i/180)*Math.PI*2;
+      let tx, ty;
+      if (phase % 2 === 0) { const r = i%2===0?58:50; tx = 105 + Math.cos(a)*r; ty = 105 + Math.sin(a)*r; }
+      else { tx = 105 + Math.sin(a)*Math.pow(Math.sin(a/2),1.2)*60; ty = 108 - Math.cos(a)*52 + Math.cos(a/2)*20; }
+      const sx = 20 + ((i*37)%170), sy = 20 + ((i*53)%170);
+      ctx.fillStyle = i%13===0 ? '#b86bd6' : '#2b2930';
+      ctx.beginPath(); ctx.arc(sx+(tx-sx)*e, sy+(ty-sy)*e, 1.4, 0, Math.PI*2); ctx.fill();
+    }
+    if (prog >= 1) { phase++; prog = 0; }
+  };
+  dotTimer = setInterval(draw, 50); draw();
+}
+function cancelThinking() { state.thinking = false; clearInterval(dotTimer); render(); }
+
+function toggleAdd(id) { const i = state.added.indexOf(id); if (i>=0) state.added.splice(i,1); else state.added.push(id); render(); }
+function finishOnboard() {
+  state.screen = 'main';
+  state.messages = [{ role:'ai', text:'Ask me anything. I can check with your other bots, make a widget, or set up a new bot.' }];
+  render();
+}
+function switchTab(t) { state.tab = t; state.detail = null; render(); }
+function openDetail(id) { state.detail = id; render(); }
+function addOne(id) { const w = state.widgets.find(x=>x.id===id); if (w) w.current++; render(); }
+function openSheet(id) { state.sheetWidget = id; render(); }
+function pinWidget(id) { const w = state.widgets.find(x=>x.id===id); if (w) w.onScreen = true; toast('已添加到主屏幕（原型模拟）'); render(); }
+
+function sendText(text) {
+  state.messages.push({ role:'user', text });
+  state.thinking = true; phase = 0;
+  render();
+  setTimeout(() => {
+    if (!state.thinking) return; // 被取消
+    state.thinking = false;
+    const low = text.toLowerCase();
+    if (low.includes('暖橙') || low.includes('orange')) {
+      const first = state.widgets[0];
+      state.messages.push({ role:'ai', text:'换成暖橙色啦，桌面已经同步～' });
+      toast('预览色已应用（原型展示）');
+    } else if (low.includes('喝了') || low.includes('drink')) {
+      const w = state.widgets[0]; w.current += 1;
+      state.messages.push({ role:'ai', text:'记下了，已同步桌面卡片进度～' });
+    } else if (low.includes('weather') || low.includes('天气') || low.includes('日程')) {
+      state.messages.push({ role:'perm', perm:true });
+    } else {
+      const title = low.includes('water') || text.includes('水') ? 'Drink water' : 'Habit tracker';
+      const w = { id:'w'+Date.now(), title, template:'ring_counter', size:'2x2', current:0, target:8, onScreen:false };
+      state.widgets.push(w);
+      state.messages.push({ role:'ai', widget:w, text:"Happy to! Here's your idea, ready for the widget maker." });
+    }
+    render();
+  }, 2400);
+}
+const h = location.hash.slice(1);
+if (h === 'select') { state.step = 1; }
+else if (h === 'chat' || h === 'chat-gen') {
+  finishOnboard();
+  if (h === 'chat-gen') {
+    state.messages.push({ role:'user', text:'Make a water tracker widget' });
+    const w = { id:'wg1', title:'Drink water', template:'ring_counter', size:'2x2', current:0, target:8, onScreen:false };
+    state.widgets.push(w);
+    state.messages.push({ role:'ai', widget:w, text:"Happy to! Here's your idea, ready for the widget maker." });
+  }
+} else if (h === 'thinking') { finishOnboard(); state.thinking = true; }
+else if (h === 'widgets') { finishOnboard(); state.tab = 1; }
+else if (h === 'detail') { finishOnboard(); state.tab = 1; state.detail = 'w1'; }
+else if (h === 'routines') { finishOnboard(); state.tab = 2; }
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "forms": [
+    {
+      "name": "PinCard2x2",
+      "displayName": "$string:widget_name_2x2",
+      "description": "$string:widget_desc_2x2",
+      "src": "./ets/widget/pages/WidgetCard2x2.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "00:00",
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ]
+    },
+    {
+      "name": "PinCard2x4",
+      "displayName": "$string:widget_name_2x4",
+      "description": "$string:widget_desc_2x4",
+      "src": "./ets/widget/pages/WidgetCard2x4.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": false,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "00:00",
+      "defaultDimension": "2*4",
+      "supportDimensions": [
+        "2*4"
+      ]
+    }
+  ]
+}

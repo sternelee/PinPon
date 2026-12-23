@@ -1,0 +1,48 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "PinCard AI 卡片"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "PinCard 主入口"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "PinCard"
+    },
+    {
+      "name": "PinCardFormAbility_desc",
+      "value": "PinCard 动态卡片服务"
+    },
+    {
+      "name": "widget_name_2x2",
+      "value": "PinCard 小组件"
+    },
+    {
+      "name": "widget_desc_2x2",
+      "value": "喝水、习惯与轻量打卡"
+    },
+    {
+      "name": "widget_name_2x4",
+      "value": "PinCard 趋势与洞察"
+    },
+    {
+      "name": "widget_desc_2x4",
+      "value": "7 天趋势和 Bot 一句话建议"
+    },
+    {
+      "name": "perm_reason_calendar_write",
+      "value": "用于把猫咪喂食提醒写入系统日历，到点由系统日历准时提醒你"
+    },
+    {
+      "name": "perm_reason_calendar",
+      "value": "用于在桌面卡片展示下一场会议和日程简报"
+    },
+    {
+      "name": "perm_reason_location",
+      "value": "用于获取本地位置以提供天气与通勤提醒"
+    }
+  ]
+}

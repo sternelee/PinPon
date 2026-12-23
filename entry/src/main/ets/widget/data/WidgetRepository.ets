@@ -1,0 +1,519 @@
+import { relationalStore } from '@kit.ArkData';
+import { common } from '@kit.AbilityKit';
+import {
+  createDefaultWidget,
+  normalizeWidgetDsl,
+  ThemePreset,
+  WidgetDsl,
+  WidgetPatch,
+  WidgetTemplate
+} from '../model/WidgetDsl';
+
+const DB_NAME = 'pincard_widget.db';
+const TABLE_WIDGETS = 'widgets';
+const TABLE_FORM_MAP = 'form_widget_map';
+
+const SQL_CREATE_WIDGETS = `CREATE TABLE IF NOT EXISTS ${TABLE_WIDGETS} (
+  widget_id TEXT PRIMARY KEY,
+  dsl_json TEXT NOT NULL,
+  on_screen INTEGER DEFAULT 0,
+  reset_day INTEGER DEFAULT 0,
+  updated_at INTEGER DEFAULT 0
+)`;
+
+const SQL_CREATE_MAP = `CREATE TABLE IF NOT EXISTS ${TABLE_FORM_MAP} (
+  form_id TEXT PRIMARY KEY,
+  widget_id TEXT NOT NULL,
+  updated_at INTEGER DEFAULT 0
+)`;
+
+const SQL_CREATE_MAP_INDEX = `CREATE INDEX IF NOT EXISTS idx_form_map_widget ON ${TABLE_FORM_MAP}(widget_id)`;
+
+class WidgetRow {
+  id: string = '';
+  json: string = '';
+  day: number = 0;
+  onScreen: number = 0;
+}
+
+function nextFeedAfter(times: string[], nowMs: number): number {
+  let best = 0;
+  for (let i = 0; i < times.length; i++) {
+    const parts = times[i].split(':');
+    if (parts.length !== 2) {
+      continue;
+    }
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) {
+      continue;
+    }
+    const d = new Date(nowMs);
+    d.setHours(h, m, 0, 0);
+    let t = d.getTime();
+    if (t <= nowMs) {
+      t += 24 * 60 * 60 * 1000;
+    }
+    if (best === 0 || t < best) {
+      best = t;
+    }
+  }
+  return best;
+}
+
+function todayKey(): number {
+  const d = new Date();
+  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+}
+
+function toStorageJson(dsl: WidgetDsl): string {
+  const record: Record<string, Object> = {
+    'widget_id': dsl.widgetId,
+    'bot_id': dsl.botId,
+    'template': dsl.template,
+    'size': dsl.size,
+    'title': dsl.title,
+    'theme': {
+      'preset': dsl.theme.preset,
+      'accent_color': dsl.theme.accentColor
+    } as Record<string, Object>,
+    'data': {
+      'source': dsl.data.source,
+      'current': dsl.data.current,
+      'target': dsl.data.target,
+      'unit': dsl.data.unit,
+      'reset_cycle': dsl.data.resetCycle,
+      'subtitle': dsl.data.subtitle,
+      'insight': dsl.data.insight,
+      'trend_values': dsl.data.trendValues,
+      'feed_times': dsl.data.feedTimes,
+      'next_trigger_at': dsl.data.nextTriggerAt,
+      'reminder_ids': dsl.data.reminderIds
+    } as Record<string, Object>,
+    'action': {
+      'type': dsl.action.type,
+      'step': dsl.action.step
+    } as Record<string, Object>
+  };
+  return JSON.stringify(record);
+}
+
+/**
+ * 主 App 与 FormExtensionAbility 共享的本地数据源。
+ * 注意：二者默认运行在不同进程，各自持有本类实例与 RDB 连接；跨进程一致性依赖 RDB 文件锁。
+ * 审查修正：
+ *  - +1 走事务 + 读-改-写串行化（调用方 FormEventQueue 已按 formId 串行，此处再加事务保证与主进程并发安全）
+ *  - saveWidget 不再无条件覆盖 reset_day（只在跨天归零时写该列）
+ *  - listWidgets 单条 SQL 全取，消除 N+1
+ *  - removeForm 回写 on_screen
+ */
+export class WidgetRepository {
+  private static instance: WidgetRepository | null = null;
+  private rdbPromise: Promise<relationalStore.RdbStore> | null = null;
+  private context: common.Context;
+
+  private constructor(context: common.Context) {
+    // 存 application 级 context，避免静态单例强引用某个 UIAbility/FormExtension 实例
+    this.context = context.getApplicationContext();
+  }
+
+  static getInstance(context: common.Context): WidgetRepository {
+    if (WidgetRepository.instance === null) {
+      WidgetRepository.instance = new WidgetRepository(context);
+    }
+    return WidgetRepository.instance;
+  }
+
+  private getStore(): Promise<relationalStore.RdbStore> {
+    if (this.rdbPromise === null) {
+      this.rdbPromise = relationalStore.getRdbStore(this.context, {
+        name: DB_NAME,
+        securityLevel: relationalStore.SecurityLevel.S1
+      }).then(async (store) => {
+        await store.executeSql(SQL_CREATE_WIDGETS);
+        await store.executeSql(SQL_CREATE_MAP);
+        await store.executeSql(SQL_CREATE_MAP_INDEX);
+        return store;
+      });
+    }
+    return this.rdbPromise;
+  }
+
+  /**
+   * 保存 DSL。reset_day 只在跨天归零路径写入；业务保存不碰该列，
+   * 避免把昨天的 current 与今天的 reset_day 一起写库导致归零永久失效。
+   */
+  async saveWidget(dsl: WidgetDsl): Promise<void> {
+    const store = await this.getStore();
+    await store.executeSql(
+      `INSERT INTO ${TABLE_WIDGETS} (widget_id, dsl_json, on_screen, reset_day, updated_at)
+       VALUES (?, ?, 0, ?, ?)
+       ON CONFLICT(widget_id) DO UPDATE SET
+         dsl_json = excluded.dsl_json,
+         updated_at = excluded.updated_at`,
+      [dsl.widgetId, toStorageJson(dsl), todayKey(), Date.now()]
+    );
+  }
+
+  async getWidget(widgetId: string): Promise<WidgetDsl | null> {
+    if (widgetId.length === 0) {
+      return null;
+    }
+    const store = await this.getStore();
+    const rs = await store.querySql(
+      `SELECT dsl_json, reset_day FROM ${TABLE_WIDGETS} WHERE widget_id = ?`,
+      [widgetId]
+    );
+    let dsl: WidgetDsl | null = null;
+    let storedDay = 0;
+    try {
+      if (rs.goToNextRow()) {
+        dsl = normalizeWidgetDsl(rs.getString(0), widgetId);
+        storedDay = rs.getLong(1);
+      }
+    } finally {
+      rs.close();
+    }
+    if (dsl !== null && dsl.data.resetCycle === 'daily' && storedDay !== todayKey()) {
+      return this.resetDailyIfNeeded(store, dsl);
+    }
+    return dsl;
+  }
+
+  private async resetDailyIfNeeded(store: relationalStore.RdbStore, dsl: WidgetDsl): Promise<WidgetDsl> {
+    dsl.data.current = 0;
+    dsl.data.trendValues = [0, 0, 0, 0, 0, 0, 0];
+    await store.executeSql(
+      `UPDATE ${TABLE_WIDGETS} SET dsl_json = ?, reset_day = ?, updated_at = ? WHERE widget_id = ?`,
+      [toStorageJson(dsl), todayKey(), Date.now(), dsl.widgetId]
+    );
+    return dsl;
+  }
+
+  /**
+   * onAddForm 绑定：建立 formId <-> widgetId 映射；若 widget 不存在则按 template 兜底创建。
+   */
+  async bindForm(formId: string, widgetId: string, template: WidgetTemplate = 'ring_counter'): Promise<WidgetDsl> {
+    const store = await this.getStore();
+    let targetId = widgetId;
+    if (targetId.length === 0) {
+      // 从系统卡片图库直接添加时不带业务参数：优先绑定与容器尺寸匹配的已有卡片，保证上屏即真实数据且模板适配尺寸
+      const wantWide = template === 'trend_bars' || template === 'brief_insight';
+      const existing = await this.listWidgets();
+      let chosen = '';
+      for (let i = 0; i < existing.length; i++) {
+        const isWide = existing[i].size === '2x4';
+        if (isWide === wantWide) {
+          chosen = existing[i].widgetId;
+          break;
+        }
+      }
+      if (chosen.length > 0) {
+        targetId = chosen;
+      } else if (existing.length > 0) {
+        targetId = existing[0].widgetId;
+      } else {
+        targetId = `demo_${template}`;
+      }
+    }
+    await store.executeSql(
+      `INSERT OR REPLACE INTO ${TABLE_FORM_MAP} (form_id, widget_id, updated_at) VALUES (?, ?, ?)`,
+      [formId, targetId, Date.now()]
+    );
+    let dsl = await this.getWidget(targetId);
+    if (dsl === null) {
+      dsl = createDefaultWidget(targetId, template);
+      await this.saveWidget(dsl);
+    }
+    await store.executeSql(`UPDATE ${TABLE_WIDGETS} SET on_screen = 1 WHERE widget_id = ?`, [targetId]);
+    return dsl;
+  }
+
+  /**
+   * memoryWidgetId：FormExtensionAbility 的进程内兜底映射。
+   * 落库窗口期内 map 表可能还没写进去，此时用内存映射直接定位 widget。
+   */
+  async getWidgetByFormId(formId: string, memoryWidgetId: string = ''): Promise<WidgetDsl | null> {
+    const widgetId = await this.resolveWidgetId(formId, memoryWidgetId);
+    if (widgetId.length === 0) {
+      return null;
+    }
+    return this.getWidget(widgetId);
+  }
+
+  private async resolveWidgetId(formId: string, memoryWidgetId: string): Promise<string> {
+    const store = await this.getStore();
+    const rs = await store.querySql(
+      `SELECT widget_id FROM ${TABLE_FORM_MAP} WHERE form_id = ?`,
+      [formId]
+    );
+    let widgetId = '';
+    try {
+      if (rs.goToNextRow()) {
+        widgetId = rs.getString(0);
+      }
+    } finally {
+      rs.close();
+    }
+    if (widgetId.length > 0) {
+      return widgetId;
+    }
+    if (memoryWidgetId.length > 0) {
+      // 补写映射，后续不再依赖内存
+      await store.executeSql(
+        `INSERT OR REPLACE INTO ${TABLE_FORM_MAP} (form_id, widget_id, updated_at) VALUES (?, ?, ?)`,
+        [formId, memoryWidgetId, Date.now()]
+      );
+      return memoryWidgetId;
+    }
+    return '';
+  }
+
+  /**
+   * 卡片静默 +1 / toggle / refresh：事务内读-改-写，返回最新 DSL 供 updateForm 局部刷新。
+   */
+  async applyActionByFormId(formId: string, action: string, stepFallback: number,
+    memoryWidgetId: string = ''): Promise<WidgetDsl | null> {
+    const widgetId = await this.resolveWidgetId(formId, memoryWidgetId);
+    if (widgetId.length === 0) {
+      return null;
+    }
+    const store = await this.getStore();
+    store.beginTransaction();
+    try {
+      // 先触发每日归零检查
+      const current = await this.getWidget(widgetId);
+      if (current === null) {
+        store.commit();
+        return null;
+      }
+      if (action === 'refresh') {
+        // 预留天气 / 日程等远端数据源拉取入口，目前直接回写最新时间戳触发刷新
+        await this.saveWidget(current);
+        store.commit();
+        return current;
+      }
+      if (action === 'toggle_done') {
+        current.data.current = current.data.current > 0 ? 0 : 1;
+      } else {
+        const cap = current.data.target * 10;
+        current.data.current = Math.min(cap, current.data.current + Math.max(1, stepFallback));
+        if (current.botId === 'bot_cat' && current.data.feedTimes.length > 0) {
+          // 喂了一顿 -> 推进到下一个饭点时间点
+          current.data.nextTriggerAt = nextFeedAfter(current.data.feedTimes, Date.now());
+        }
+      }
+      await this.saveWidget(current);
+      store.commit();
+      return current;
+    } catch (e) {
+      try {
+        store.rollBack();
+      } catch (ignore) {
+        // ignore
+      }
+      throw e as Error;
+    }
+  }
+
+  async removeForm(formId: string): Promise<void> {
+    const store = await this.getStore();
+    // 先查出被移除卡片的 widgetId，再按剩余映射数回写 on_screen
+    const rs = await store.querySql(
+      `SELECT widget_id FROM ${TABLE_FORM_MAP} WHERE form_id = ?`,
+      [formId]
+    );
+    let widgetId = '';
+    try {
+      if (rs.goToNextRow()) {
+        widgetId = rs.getString(0);
+      }
+    } finally {
+      rs.close();
+    }
+    await store.executeSql(`DELETE FROM ${TABLE_FORM_MAP} WHERE form_id = ?`, [formId]);
+    if (widgetId.length > 0) {
+      await store.executeSql(
+        `UPDATE ${TABLE_WIDGETS} SET on_screen = (SELECT COUNT(*) > 0 FROM ${TABLE_FORM_MAP} WHERE widget_id = ?)
+         WHERE widget_id = ?`,
+        [widgetId, widgetId]
+      );
+    }
+  }
+
+  /**
+   * 查询某张卡片当前所有已上屏的 formId，用于微调或对话打卡后同步刷新桌面。
+   */
+  async getBoundFormIds(widgetId: string): Promise<string[]> {
+    const store = await this.getStore();
+    const rs = await store.querySql(
+      `SELECT form_id FROM ${TABLE_FORM_MAP} WHERE widget_id = ?`,
+      [widgetId]
+    );
+    const ids: string[] = [];
+    try {
+      while (rs.goToNextRow()) {
+        ids.push(rs.getString(0));
+      }
+    } finally {
+      rs.close();
+    }
+    return ids;
+  }
+
+  /**
+   * 已上屏的 widget_id 列表（on_screen 由 bindForm/removeForm 维护）。
+   */
+  async listOnScreenIds(): Promise<string[]> {
+    const store = await this.getStore();
+    const rs = await store.querySql(`SELECT widget_id FROM ${TABLE_WIDGETS} WHERE on_screen = 1`);
+    const ids: string[] = [];
+    try {
+      while (rs.goToNextRow()) {
+        ids.push(rs.getString(0));
+      }
+    } finally {
+      rs.close();
+    }
+    return ids;
+  }
+
+  /**
+   * 一次查询取回全部卡片（含 on_screen），消除 N+1。
+   */
+  async listWidgets(): Promise<WidgetDsl[]> {
+    const store = await this.getStore();
+    const rs = await store.querySql(
+      `SELECT widget_id, dsl_json, reset_day, on_screen FROM ${TABLE_WIDGETS} ORDER BY updated_at DESC LIMIT 50`
+    );
+    const rows: WidgetRow[] = [];
+    try {
+      while (rs.goToNextRow()) {
+        const row = new WidgetRow();
+        row.id = rs.getString(0);
+        row.json = rs.getString(1);
+        row.day = rs.getLong(2);
+        row.onScreen = rs.getLong(3);
+        rows.push(row);
+      }
+    } finally {
+      rs.close();
+    }
+    const today = todayKey();
+    const list: WidgetDsl[] = [];
+    const staleIds: string[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const dsl = normalizeWidgetDsl(rows[i].json, rows[i].id);
+      if (dsl.data.resetCycle === 'daily' && rows[i].day !== today) {
+        dsl.data.current = 0;
+        dsl.data.trendValues = [0, 0, 0, 0, 0, 0, 0];
+        staleIds.push(dsl.widgetId);
+      }
+      list.push(dsl);
+    }
+    // 跨天归零一次性回写
+    for (let i = 0; i < staleIds.length; i++) {
+      const target = staleIds[i];
+      for (let j = 0; j < list.length; j++) {
+        if (list[j].widgetId === target) {
+          await this.resetDailyIfNeeded(store, list[j]);
+          break;
+        }
+      }
+    }
+    return list;
+  }
+
+  /**
+   * 上下文压缩：只保留模型决策必需的字段，单卡约 20–30 Token。
+   */
+  async buildSummaryJson(): Promise<string> {
+    const list = await this.listWidgets();
+    const summaries: Record<string, Object>[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i];
+      summaries.push({
+        'widget_id': w.widgetId,
+        'title': w.title,
+        'template': w.template,
+        'current': w.data.current,
+        'target': w.data.target
+      } as Record<string, Object>);
+    }
+    return JSON.stringify(summaries);
+  }
+
+  /**
+   * 严格增量 Patch：仅合并非空字段，保留 current 当前进度，再统一过一遍 Schema 校验。
+   */
+  async applyPatch(widgetId: string, patch: WidgetPatch): Promise<WidgetDsl | null> {
+    const existing = await this.getWidget(widgetId);
+    if (existing === null) {
+      return null;
+    }
+    const merged: WidgetDsl = {
+      widgetId: existing.widgetId,
+      botId: existing.botId,
+      template: patch.template !== undefined ? patch.template as WidgetTemplate : existing.template,
+      size: patch.size !== undefined && (patch.size === '2x2' || patch.size === '2x4')
+        ? patch.size as '2x2' | '2x4' : existing.size,
+      title: patch.title !== undefined && patch.title.length > 0 ? patch.title : existing.title,
+      theme: {
+        preset: patch.preset !== undefined ? patch.preset as ThemePreset : existing.theme.preset,
+        accentColor: patch.accentColor !== undefined
+          ? patch.accentColor
+          : (patch.preset !== undefined && patch.preset !== existing.theme.preset ? '' : existing.theme.accentColor)
+      },
+      data: {
+        source: existing.data.source,
+        current: existing.data.current,
+        target: patch.target !== undefined && patch.target > 0 ? patch.target : existing.data.target,
+        unit: patch.unit !== undefined && patch.unit.length > 0 ? patch.unit : existing.data.unit,
+        resetCycle: patch.resetCycle !== undefined ? patch.resetCycle : existing.data.resetCycle,
+        subtitle: existing.data.subtitle,
+        insight: existing.data.insight,
+        trendValues: existing.data.trendValues,
+        feedTimes: existing.data.feedTimes,
+        nextTriggerAt: existing.data.nextTriggerAt,
+        reminderIds: existing.data.reminderIds
+      },
+      action: {
+        type: existing.action.type,
+        step: patch.step !== undefined && patch.step >= 1 ? patch.step : existing.action.step
+      }
+    };
+    const validated = normalizeWidgetDsl(toStorageJson(merged), widgetId);
+    await this.saveWidget(validated);
+    return validated;
+  }
+
+  /**
+   * 对话打卡：支持 increment（含负数撤销）与 set 两种模式，最低不小于 0。
+   */
+  async logProgress(widgetId: string, mode: string, value: number): Promise<WidgetDsl | null> {
+    const store = await this.getStore();
+    store.beginTransaction();
+    try {
+      const existing = await this.getWidget(widgetId);
+      if (existing === null || !Number.isFinite(value)) {
+        store.commit();
+        return null;
+      }
+      if (mode === 'set') {
+        existing.data.current = Math.max(0, value);
+      } else {
+        existing.data.current = Math.max(0, existing.data.current + value);
+      }
+      await this.saveWidget(existing);
+      store.commit();
+      return existing;
+    } catch (e) {
+      try {
+        store.rollBack();
+      } catch (ignore) {
+        // ignore
+      }
+      throw e as Error;
+    }
+  }
+}

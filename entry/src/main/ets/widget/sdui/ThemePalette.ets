@@ -1,0 +1,128 @@
+import { ThemePreset, WidgetDsl } from '../model/WidgetDsl';
+import { formatRemainText } from '../../pet/CatReminderService';
+
+export interface ThemePalette {
+  bgStart: string;
+  bgEnd: string;
+  cardBg: string;
+  textPrimary: string;
+  textSecondary: string;
+  accent: string;
+  trackColor: string;
+  buttonBg: string;
+  buttonText: string;
+}
+
+/**
+ * 6 套原生感预设色板：AI 只能指定 preset + accentColor，
+ * 前景色、轨道色、按钮文字色全部由端侧固定映射，保证对比度可读。
+ */
+export function resolveThemePalette(preset: string, accentOverride: string): ThemePalette {
+  switch (preset as ThemePreset) {
+    case 'warm_orange':
+      return {
+        bgStart: '#FFF3E0',
+        bgEnd: '#FFE0B2',
+        cardBg: '#33FFFFFF',
+        textPrimary: '#3E2723',
+        textSecondary: '#8D6E63',
+        accent: '#F97316',
+        trackColor: '#33FB923C',
+        buttonBg: '#EA580C',
+        buttonText: '#FFFFFF'
+      };
+    case 'minimal_gray':
+      return {
+        bgStart: '#F7F7F8',
+        bgEnd: '#ECECEF',
+        cardBg: '#66FFFFFF',
+        textPrimary: '#18181B',
+        textSecondary: '#71717A',
+        accent: accentOverride || '#52525B',
+        trackColor: '#1A18181B',
+        buttonBg: '#27272A',
+        buttonText: '#FFFFFF'
+      };
+    case 'midnight_blue':
+      return {
+        bgStart: '#0F172A',
+        bgEnd: '#1E3A8A',
+        cardBg: '#26FFFFFF',
+        textPrimary: '#F8FAFC',
+        textSecondary: '#94A3B8',
+        accent: accentOverride || '#38BDF8',
+        trackColor: '#26FFFFFF',
+        buttonBg: '#38BDF8',
+        buttonText: '#0F172A'
+      };
+    case 'forest_green':
+      return {
+        bgStart: '#052E16',
+        bgEnd: '#14532D',
+        cardBg: '#26FFFFFF',
+        textPrimary: '#F0FDF4',
+        textSecondary: '#86EFAC',
+        accent: accentOverride || '#4ADE80',
+        trackColor: '#2EFFFFFF',
+        buttonBg: '#4ADE80',
+        buttonText: '#052E16'
+      };
+    case 'cream_white':
+      return {
+        bgStart: '#FFFBEB',
+        bgEnd: '#FEF3C7',
+        cardBg: '#80FFFFFF',
+        textPrimary: '#422006',
+        textSecondary: '#92400E',
+        accent: accentOverride || '#D97706',
+        trackColor: '#26D97706',
+        buttonBg: '#B45309',
+        buttonText: '#FFFFFF'
+      };
+    case 'plum_glass':
+    default:
+      return {
+        bgStart: '#6B1148',
+        bgEnd: '#2A0624',
+        cardBg: '#2EFFFFFF',
+        textPrimary: '#FFFFFF',
+        textSecondary: '#D8BFD8',
+        accent: '#FFFFFF',
+        trackColor: '#33FFFFFF',
+        buttonBg: '#2FA8F5',
+        buttonText: '#FFFFFF'
+      };
+  }
+}
+
+/**
+ * 将校验后的 DSL 拍平为可序列化原语集合，作为 createFormBindingData / updateForm 载荷。
+ * 注意：所有字段都是 string / number，确保 ArkTS 卡片 LocalStorage 订阅稳定。
+ */
+export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Object> = {}): Record<string, Object> {
+  const payload: Record<string, Object> = {
+    'widgetId': dsl.widgetId,
+    'botId': dsl.botId,
+    'template': dsl.template,
+    'size': dsl.size,
+    'title': dsl.title,
+    'preset': dsl.theme.preset,
+    'accentColor': dsl.theme.accentColor,
+    'current': dsl.data.current,
+    'target': dsl.data.target,
+    'unit': dsl.data.unit,
+    'subtitle': dsl.data.subtitle,
+    'insight': dsl.data.insight,
+    'trendJson': JSON.stringify(dsl.data.trendValues),
+    'actionType': dsl.action.type,
+    'step': dsl.action.step,
+    'nextTriggerAt': dsl.data.nextTriggerAt,
+    'nextTriggerText': dsl.data.nextTriggerAt > 0 ? formatRemainText(dsl.data.nextTriggerAt - Date.now()) : '',
+    'updatedAt': Date.now()
+  };
+  const keys = Object.keys(extraFields);
+  for (let i = 0; i < keys.length; i++) {
+    payload[keys[i]] = extraFields[keys[i]];
+  }
+  return payload;
+}
