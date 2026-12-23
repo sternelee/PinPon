@@ -1,5 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
+import { preferences } from '@kit.ArkData';
+import { inputMethod } from '@kit.IMEKit';
 import { ChatMessage, LlmConfig, OpenAiToolClient } from '../../ai/llm/OpenAiToolClient';
 import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
@@ -11,6 +13,7 @@ import { WidgetPreview } from '../../widget/components/WidgetPreview';
 import { BOTS, PinTokens, botById } from '../../design/PinTokens';
 import { BotCharacter } from '../../design/BotCharacters';
 import { ThinkingParticles } from '../../design/ThinkingParticles';
+import { SendHorizontalIcon, PlusIcon, MenuIcon, SlidersHorizontalIcon, MicIcon, CloseIcon, SquarePlusIcon, SparklesIcon } from '../../design/AnimatedIcons';
 import { MockAgentEngine } from '../../mock/MockAgentEngine';
 
 export class ChatBubble {
@@ -34,6 +37,10 @@ export struct ChatTab {
   @State sending: boolean = false;
   @State thinking: boolean = false;
   @State thinkingTool: string = '';
+  @State menuTrigger: number = 0;
+  @State slidersTrigger: number = 0;
+  @State plusTrigger: number = 0;
+  @State sendTrigger: number = 0;
   @State streamingReply: string = '';
   @State grantedPerms: string[] = [];
   @State mockMode: boolean = true;
@@ -58,11 +65,56 @@ export struct ChatTab {
   aboutToAppear(): void {
     this.pushBubble('assistant',
       'Ask me anything. I can check with your other bots, make a widget, or set up a new bot.', null, null);
+    this.loadLlmSettings();
     this.refreshPermissions();
   }
 
   private ctx(): common.UIAbilityContext {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private prefs(): preferences.Preferences {
+    return preferences.getPreferencesSync(this.ctx(), { name: 'llm_settings' });
+  }
+
+  private loadLlmSettings(): void {
+    try {
+      const p = this.prefs();
+      this.baseUrl = p.getSync('baseUrl', this.baseUrl) as string;
+      this.apiKey = p.getSync('apiKey', '') as string;
+      this.model = p.getSync('model', this.model) as string;
+      this.mockMode = p.getSync('mockMode', true) as boolean;
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  private saveLlmSettings(): void {
+    try {
+      const p = this.prefs();
+      p.putSync('baseUrl', this.baseUrl);
+      p.putSync('apiKey', this.apiKey);
+      p.putSync('model', this.model);
+      p.putSync('mockMode', this.mockMode);
+      p.flush();
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  private dismissKeyboard(): void {
+    // 1) 清除输入框焦点（让系统彻底结束当前编辑会话并隐藏工具栏）
+    try {
+      this.getUIContext().getFocusController().clearFocus();
+    } catch (e) {
+      // ignore
+    }
+    // 2) 主动停止输入法输入会话
+    try {
+      inputMethod.getController().stopInputSession().catch(() => {});
+    } catch (e) {
+      // ignore
+    }
   }
 
   private cancelThinking(): void {
@@ -88,7 +140,7 @@ export struct ChatTab {
 
   private headerTitle(): string {
     if (this.selectedBotId === 'all') {
-      return 'PinCard';
+      return 'PinCat';
     }
     const b = this.activeBotProfile();
     return b.id === 'bot_habit' ? 'Pip' : (b.id === 'bot_fitness' ? 'Milo' : b.name);
@@ -123,9 +175,15 @@ export struct ChatTab {
     this.inputDraft = '';
     this.pushBubble('user', text, null, null);
     this.sending = true;
-    this.thinking = true;
-    this.thinkingTool = this.mockMode ? '' : 'reasoning';
     this.cancelRequested = false;
+    // 延迟 380ms 再切全屏 Thinking 粒子层，给纸飞机起飞/用户胶囊入场上屏留出可见时间
+    this.thinking = false;
+    setTimeout(() => {
+      if (this.sending && !this.cancelRequested) {
+        this.thinking = true;
+        this.thinkingTool = this.mockMode ? '' : 'reasoning';
+      }
+    }, 380);
 
     try {
       if (this.mockMode) {
@@ -265,31 +323,42 @@ export struct ChatTab {
   private topBotBar() {
     Column({ space: 4 }) {
       Row({ space: 14 }) {
-        Text('≡')
-          .fontSize(18)
-          .fontColor(PinTokens.textPrimary)
-          .width(28)
-          .onClick(() => {
-            this.showBotSheet = true;
-          })
+        Row() {
+          MenuIcon({ color: '#1C1A19', dim: 20, strokeW: 2.2, trigger: this.menuTrigger })
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(12)
+        .backgroundColor('rgba(255,255,255,0.7)')
+        .justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.menuTrigger += 1;
+          this.showBotSheet = !this.showBotSheet;
+        })
         Blank()
         // 三个可切换的 Bot 图腾
         Row({ space: 12 }) {
           this.miniBotChip('bot_fitness', 'Milo')
-          this.miniBotChip('all', 'PinCard')
+          this.miniBotChip('all', 'PinCat')
           this.miniBotChip('bot_habit', 'Pip')
         }
         Blank()
-        Text(this.mockMode ? 'Demo' : 'AI')
-          .fontSize(10)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.mockMode ? PinTokens.textSecondary : PinTokens.accent)
-          .padding({ left: 6, right: 6, top: 3, bottom: 3 })
-          .backgroundColor(this.mockMode ? PinTokens.bgWarmSoft : PinTokens.accentSoft)
-          .borderRadius(8)
-          .onClick(() => {
-            this.showSettings = !this.showSettings;
+        Row() {
+          SlidersHorizontalIcon({
+            color: this.mockMode ? '#8E8A86' : '#7C3AED',
+            dim: 21,
+            strokeW: 2.2,
+            trigger: this.slidersTrigger
           })
+        }
+        .width(40).height(40)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.mockMode ? 'rgba(255,255,255,0.7)' : '#F3EEFF')
+        .borderRadius(12)
+        .onClick(() => {
+          this.slidersTrigger += 1;
+          this.showSettings = !this.showSettings;
+        })
       }
       .width('100%')
       if (this.showSettings) {
@@ -298,7 +367,7 @@ export struct ChatTab {
 
       if (this.selectedBotId !== 'all') {
         Text(`${this.headerTitle()}  ·  ${this.activeBotProfile().tagline}`)
-          .fontSize(11)
+          .fontSize(12)
           .fontColor(PinTokens.textSecondary)
       }
     }
@@ -312,7 +381,7 @@ export struct ChatTab {
       BotCharacter({ botId: botId === 'all' ? 'bot_weather' : botId, dim: this.selectedBotId === botId ? 38 : 30 })
       if (this.selectedBotId === botId) {
         Text(label)
-          .fontSize(9)
+          .fontSize(11)
           .fontColor(PinTokens.textPrimary)
           .margin({ top: -2 })
       }
@@ -326,15 +395,13 @@ export struct ChatTab {
   @Builder
   private widgetActionRow(w: WidgetDsl) {
     Row({ space: 8 }) {
-      Text('▣')
-        .fontSize(13)
-        .fontColor(PinTokens.textPrimary)
+      SquarePlusIcon({ color: PinTokens.textPrimary, dim: 17, strokeW: 2 })
       Text('Make widget')
-        .fontSize(13)
+        .fontSize(14)
         .fontWeight(FontWeight.Medium)
         .fontColor(PinTokens.textPrimary)
       Text('· ' + w.title)
-        .fontSize(12)
+        .fontSize(13)
         .fontColor(PinTokens.textSecondary)
       Blank()
       Text('›')
@@ -342,7 +409,7 @@ export struct ChatTab {
         .fontColor(PinTokens.textTertiary)
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
     .backgroundColor(PinTokens.bgCard)
     .borderRadius(14)
     .margin({ top: 4, bottom: 2 })
@@ -370,16 +437,18 @@ export struct ChatTab {
 
         Row() {
           Row({ space: 6 }) {
-            Text('✦').fontSize(12).fontColor(PinTokens.accent)
-            Text('PinCard').fontSize(12).fontWeight(FontWeight.Medium).fontColor(PinTokens.textSecondary)
+            SparklesIcon({ color: PinTokens.accent, dim: 16, strokeW: 2 })
+            Text('PinCat').fontSize(12).fontWeight(FontWeight.Medium).fontColor(PinTokens.textSecondary)
           }
           Blank()
-          Text('×')
-            .fontSize(18).fontColor(PinTokens.textSecondary)
-            .padding(4)
-            .onClick(() => {
-              this.sheetWidget = null;
-            })
+          Row() {
+            CloseIcon({ color: PinTokens.textSecondary, dim: 20, strokeW: 2 })
+          }
+          .width(32).height(32)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.sheetWidget = null;
+          })
         }
         .width('100%')
         .padding({ left: 22, right: 22 })
@@ -390,7 +459,7 @@ export struct ChatTab {
           .fontColor(PinTokens.textPrimary)
           .margin({ top: 6 })
           .width('88%')
-        Text('Check your cards any time in PinCard.')
+        Text('Check your cards any time in PinCat.')
           .fontSize(12)
           .fontColor(PinTokens.textSecondary)
           .margin({ top: 6, bottom: 20 })
@@ -440,27 +509,27 @@ export struct ChatTab {
   private permissionCardInline(perm: PermissionCardData) {
     Column({ space: 10 }) {
       Row() {
-        Text('PinCard wants access').fontSize(13).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+        Text('PinCat wants access').fontSize(15).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
         Blank()
-        Text('×')
-          .fontSize(15).fontColor(PinTokens.textSecondary)
+        CloseIcon({ color: PinTokens.textSecondary, dim: 18, strokeW: 2 })
           .onClick(() => {
             this.bubbles = this.bubbles.filter((b: ChatBubble) => b.permCard !== perm);
           })
       }
       .width('100%')
-      Text(perm.reason).fontSize(12).fontColor(PinTokens.textSecondary)
+      Text(perm.reason).fontSize(14).fontColor(PinTokens.textSecondary)
       Row({ space: 8 }) {
         ForEach(perm.permissions, (p: string) => {
-          Text(p === 'health' ? '♥ Health' : (p === 'calendar' ? '📅 Calendar' : '📍 Location'))
+          Text(p === 'health' ? 'Health' : (p === 'calendar' ? 'Calendar' : 'Location'))
             .fontSize(11)
             .padding({ left: 8, right: 8, top: 5, bottom: 5 })
             .backgroundColor(PinTokens.bgWarmSoft)
             .borderRadius(10)
+          .fontColor('#1C1A19')
         }, (p: string) => p)
       }
       Button('Connect')
-        .fontSize(12)
+        .fontSize(13)
         .height(30)
         .backgroundColor('#1C1A19')
         .fontColor('#FFFFFF')
@@ -481,9 +550,9 @@ export struct ChatTab {
       Row() {
         Blank()
         Text(item.text)
-          .fontSize(12)
+          .fontSize(14)
           .fontColor('#FFFFFF')
-          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+          .padding({ left: 15, right: 15, top: 10, bottom: 10 })
           .backgroundColor('#241E24')
           .borderRadius(16)
       }
@@ -493,8 +562,8 @@ export struct ChatTab {
       Column({ space: 6 }) {
         if (item.text.length > 0) {
           Text(item.text)
-            .fontSize(13)
-            .lineHeight(21)
+            .fontSize(15)
+            .lineHeight(23)
             .fontColor(PinTokens.textPrimary)
             .width('100%')
         }
@@ -517,33 +586,65 @@ export struct ChatTab {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#44000000')
+        .backgroundColor('#66000000')
         .onClick(() => {
           this.showBotSheet = false;
         })
-      Column({ space: 10 }) {
-        Text('选择一个 Bot').fontSize(15).fontWeight(FontWeight.Bold)
-        ForEach(['all', 'bot_habit', 'bot_fitness', 'bot_weather', 'bot_calendar'], (id: string) => {
-          Row({ space: 10 }) {
-            BotCharacter({ botId: id === 'all' ? 'bot_weather' : id, dim: 34 })
-            Text(id === 'all' ? 'PinCard（总控）' : botById(id).name + ' · ' + botById(id).tagline)
-              .fontSize(13)
+      Column({ space: 12 }) {
+        Row() {
+          Text('切换 Bot')
+            .fontSize(17)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1C1A19')
+          Blank()
+          CloseIcon({ color: '#71717A', dim: 20, strokeW: 2.2 })
+        }
+        .width('100%')
+        .margin({ bottom: 4 })
+
+        Text('不同 Bot 负责不同场景，总控 PinCat 会自动协调。')
+          .fontSize(13)
+          .fontColor('#71717A')
+          .width('100%')
+          .margin({ bottom: 6 })
+
+        ForEach(['all', 'bot_habit', 'bot_fitness', 'bot_weather', 'bot_calendar', 'bot_cat'], (id: string) => {
+          Row({ space: 12 }) {
+            BotCharacter({ botId: id === 'all' ? 'bot_weather' : id, dim: 40 })
+            Column({ space: 3 }) {
+              Text(id === 'all' ? 'PinCat（总控）' : (id === 'bot_habit' ? 'Pip' : (id === 'bot_fitness' ? 'Milo' : botById(id).name)))
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#1C1A19')
+              Text(id === 'all' ? '综合协调所有 Bot 与卡片' : botById(id).tagline)
+                .fontSize(13)
+                .fontColor('#71717A')
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            if (this.selectedBotId === id) {
+              Text('✓')
+                .fontSize(16)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#7C3AED')
+            }
           }
           .width('100%')
-          .padding(8)
-          .backgroundColor(this.selectedBotId === id ? PinTokens.accentSoft : '#FFFFFF')
-          .borderRadius(14)
+          .padding(12)
+          .backgroundColor(this.selectedBotId === id ? '#F3EEFF' : '#F8F7F5')
+          .borderRadius(16)
           .onClick(() => {
             this.selectedBotId = id;
             this.showBotSheet = false;
           })
         }, (id: string) => id)
       }
-      .width('82%')
-      .padding(18)
+      .width('88%')
+      .padding(20)
       .backgroundColor('#FFFFFF')
-      .borderRadius(24)
-      .margin({ left: 16, top: 64 })
+      .borderRadius(26)
+      .margin({ left: 22, top: 90 })
+      .shadow({ radius: 30, color: '#33000000', offsetY: 10 })
     }
     .width('100%')
     .height('100%')
@@ -553,16 +654,17 @@ export struct ChatTab {
   private settingsPopover() {
     Column({ space: 8 }) {
       Row() {
-        Text('AI 连接').fontSize(12).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+        Text('AI 连接').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
         Blank()
         Row({ space: 6 }) {
-          Text('模拟').fontSize(11).fontColor(this.mockMode ? PinTokens.textPrimary : PinTokens.textTertiary)
+          Text('模拟').fontSize(13).fontColor(this.mockMode ? PinTokens.textPrimary : PinTokens.textTertiary)
           Toggle({ type: ToggleType.Switch, isOn: !this.mockMode })
             .selectedColor(PinTokens.accent)
             .onChange((on: boolean) => {
               this.mockMode = !on;
+              this.saveLlmSettings();
             })
-          Text('在线').fontSize(11).fontColor(this.mockMode ? PinTokens.textTertiary : PinTokens.textPrimary)
+          Text('在线').fontSize(13).fontColor(this.mockMode ? PinTokens.textTertiary : PinTokens.textPrimary)
         }
       }
       .width('100%')
@@ -575,13 +677,38 @@ export struct ChatTab {
           .fontColor(PinTokens.accent)
           .borderRadius(12)
           .onClick(() => {
-            this.baseUrl = 'http://127.0.0.1:3425/v1'; // 模拟器需先执行 hdc rport tcp:3425 tcp:3425
-            this.apiKey = 'magpie';
+            this.baseUrl = 'http://192.168.31.227:3425/v1'; // 局域网调试：本机局域网 IP
             this.model = 'group/auto';
+            this.saveLlmSettings();
           })
-        TextInput({ text: this.baseUrl, placeholder: 'Base URL' }).fontSize(11).height(34).onChange((v: string) => this.baseUrl = v)
-        TextInput({ text: this.apiKey, placeholder: 'API Key' }).type(InputType.Password).fontSize(11).height(34).onChange((v: string) => this.apiKey = v)
-        TextInput({ text: this.model, placeholder: 'Model' }).fontSize(11).height(34).onChange((v: string) => this.model = v)
+        TextInput({ text: this.baseUrl, placeholder: 'Base URL（如 http://192.168.31.227:3425/v1）' })
+          .fontSize(13)
+          .fontColor('#18181B')
+          .placeholderColor('#A1A1AA')
+          .backgroundColor('#F5F4F0')
+          .borderRadius(10)
+          .padding({ left: 10, right: 10 })
+          .height(36)
+          .onChange((v: string) => { this.baseUrl = v; this.saveLlmSettings(); })
+        TextInput({ text: this.apiKey, placeholder: 'API Key' })
+          .type(InputType.Password)
+          .fontSize(13)
+          .fontColor('#18181B')
+          .placeholderColor('#A1A1AA')
+          .backgroundColor('#F5F4F0')
+          .borderRadius(10)
+          .padding({ left: 10, right: 10 })
+          .height(36)
+          .onChange((v: string) => { this.apiKey = v; this.saveLlmSettings(); })
+        TextInput({ text: this.model, placeholder: 'Model（如 group/auto）' })
+          .fontSize(13)
+          .fontColor('#18181B')
+          .placeholderColor('#A1A1AA')
+          .backgroundColor('#F5F4F0')
+          .borderRadius(10)
+          .padding({ left: 10, right: 10 })
+          .height(36)
+          .onChange((v: string) => { this.model = v; this.saveLlmSettings(); })
       }
     }
     .width('94%')
@@ -597,37 +724,46 @@ export struct ChatTab {
     Column({ space: 12 }) {
       // 白色胶囊输入框（+ 号、占位文字、麦克风）
       Row({ space: 10 }) {
-        Text('+')
-          .fontSize(20)
-          .fontColor(PinTokens.textSecondary)
-          .width(24)
-        TextInput({ text: this.inputDraft, placeholder: 'Message PinCard...' })
+        PlusIcon({ color: '#8E8A86', dim: 20, strokeW: 2, trigger: this.plusTrigger })
+        TextInput({ text: this.inputDraft, placeholder: 'Message PinCat...' })
           .layoutWeight(1)
-          .height(36)
-          .fontSize(13)
+          .height(38)
+          .fontSize(14)
+          .fontColor('#1C1A19')
+          .placeholderColor('#A1A1AA')
           .backgroundColor('#00000000')
           .padding(0)
+          .enterKeyType(EnterKeyType.Send)
           .onChange((v: string) => this.inputDraft = v)
-          .onSubmit(() => this.send(this.inputDraft))
+          .onSubmit(() => {
+            this.dismissKeyboard();
+            this.send(this.inputDraft);
+          })
         if (this.inputDraft.trim().length > 0) {
-          Text('↑')
-            .fontSize(17)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#FFFFFF')
-            .textAlign(TextAlign.Center)
-            .width(30)
-            .height(30)
-            .borderRadius(15)
-            .backgroundColor('#241E24')
-            .onClick(() => this.send(this.inputDraft))
+          Row() {
+            SendHorizontalIcon({
+              color: '#FFFFFF',
+              dim: 17,
+              strokeW: 2.2,
+              trigger: this.sendTrigger
+            })
+          }
+          .width(32)
+          .height(32)
+          .justifyContent(FlexAlign.Center)
+          .borderRadius(16)
+          .backgroundColor('#241E24')
+          .onClick(() => {
+            this.dismissKeyboard();
+            this.sendTrigger += 1;
+            this.send(this.inputDraft);
+          })
         } else {
-          Text('🎙')
-            .fontSize(15)
-            .opacity(0.6)
+          MicIcon({ color: '#8E8A86', dim: 20, strokeW: 2 })
         }
       }
       .width('94%')
-      .height(48)
+      .height(52)
       .padding({ left: 14, right: 14 })
         .backgroundColor(PinTokens.bgCard)
       .borderRadius(26)
@@ -653,26 +789,33 @@ export struct ChatTab {
 
           if (this.streamingReply.length > 0) {
             ListItem() {
-              Text(this.streamingReply).fontSize(13).padding({ left: 16, right: 16 })
+              Text(this.streamingReply).fontSize(15).padding({ left: 16, right: 16 })
+              .fontColor('#1C1A19')
             }
           }
         }
         .width('100%')
         .layoutWeight(1)
         .scrollBar(BarState.Off)
+        .onClick(() => {
+          this.dismissKeyboard();
+        })
 
         // 快捷意图胶囊（只展示 3 个动态胶囊，更贴近方案）
         Scroll() {
           Row({ space: 8 }) {
             ForEach(['Make a water tracker widget', '今日喝水卡片', '换个暖橙色'], (chip: string, index: number) => {
               Text(chip)
-                .fontSize(11)
-                .fontColor(PinTokens.textSecondary)
-                .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+                .fontSize(13)
+                .fontColor('#4B4642')
+                .padding({ left: 14, right: 14, top: 9, bottom: 9 })
                 .backgroundColor('#FFFFFF')
                 .borderRadius(16)
                 .border({ width: 1, color: PinTokens.divider })
-                .onClick(() => this.send(index === 0 ? '帮我做个喝水卡片，每天8杯' : chip))
+                .onClick(() => {
+                  this.dismissKeyboard();
+                  this.send(index === 0 ? '帮我做个喝水卡片，每天8杯' : chip);
+                })
             }, (chip: string) => chip)
           }
           .padding({ left: 16, right: 16 })

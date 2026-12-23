@@ -3,6 +3,7 @@ import { AddFormMenuItem, AddFormOptions } from '@kit.ArkUI';
 import { formBindingData, formInfo } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
 import { createDefaultWidget, WidgetDsl } from '../model/WidgetDsl';
+import { SquarePlusIcon } from '../../design/AnimatedIcons';
 
 /**
  * 一键加桌（官方 AddFormMenuItem，API 12+）。
@@ -56,23 +57,46 @@ export struct PinToDesktopButton {
     return formBindingData.createFormBindingData(toBindingPayload(dsl));
   }
 
+  @Prop overlayOnly: boolean = false;
+  @Prop compact: boolean = false;
+
   build() {
     Column() {
-      if (this.filled) {
-        Text(`⊕  ${this.label}`)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#FFFFFF')
-          .textAlign(TextAlign.Center)
+      if (this.overlayOnly) {
+        Row()
           .width('100%')
           .height(52)
-          .backgroundColor(this.buttonColor)
-          .borderRadius(28)
+          .backgroundColor('#01000000')
+      } else if (this.compact) {
+        Row({ space: 6 }) {
+          SquarePlusIcon({ color: '#FFFFFF', dim: 15, strokeW: 2.2 })
+          Text(this.label)
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF')
+        }
+        .justifyContent(FlexAlign.Center)
+        .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+        .backgroundColor(this.buttonColor)
+        .borderRadius(18)
+      } else if (this.filled) {
+        Row({ space: 8 }) {
+          SquarePlusIcon({ color: '#FFFFFF', dim: 20, strokeW: 2 })
+          Text(this.label)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#FFFFFF')
+        }
+        .justifyContent(FlexAlign.Center)
+        .width('100%')
+        .height(52)
+        .backgroundColor(this.buttonColor)
+        .borderRadius(28)
       } else {
         Row({ space: 6 }) {
-          Text('⊕').fontSize(14).fontColor(this.buttonColor)
+          SquarePlusIcon({ color: this.buttonColor, dim: 16, strokeW: 2 })
           Text(this.label)
-            .fontSize(12)
+            .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.buttonColor)
         }
@@ -82,7 +106,7 @@ export struct PinToDesktopButton {
         .shadow({ radius: 10, color: '#12000000', offsetY: 3 })
       }
     }
-    .width(this.filled ? '100%' : 'auto')
+    .width(this.filled || this.overlayOnly ? '100%' : 'auto')
     // MenuItem 必须在 Menu 内：点击按钮弹出只含一项的系统加桌菜单
     .bindMenu(this.addFormMenu)
   }

@@ -1,6 +1,6 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { window } from '@kit.ArkUI';
+import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 
 const DOMAIN = 0x0000;
 
@@ -21,6 +21,12 @@ export default class EntryAbility extends UIAbility {
       if (err.code) {
         hilog.error(DOMAIN, 'testTag', 'Failed to load the content. Cause: %{public}s', JSON.stringify(err));
         return;
+      }
+      // 键盘弹出时压缩窗口高度（RESIZE 模式），让底部输入框自动被顶到键盘正上方，不被键盘遮挡
+      try {
+        windowStage.getMainWindowSync().getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+      } catch (e) {
+        hilog.error(DOMAIN, 'testTag', 'setKeyboardAvoidMode failed');
       }
       hilog.info(DOMAIN, 'testTag', 'Succeeded in loading the content.');
     });

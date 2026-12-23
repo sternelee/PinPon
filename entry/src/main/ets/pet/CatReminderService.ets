@@ -122,7 +122,7 @@ export class CatReminderService {
     const account: calendarManager.CalendarAccount = {
       name: 'PinCardCatReminder',
       type: calendarManager.CalendarType.LOCAL,
-      displayName: 'PinCard 猫咪提醒'
+      displayName: 'PinCat 猫咪提醒'
     };
     try {
       return await cm.getCalendar(account);
@@ -214,7 +214,7 @@ export class CatReminderService {
         const ev: calendarManager.Event = {
           type: calendarManager.EventType.NORMAL,
           title: `🐱 ${catTitle}（${feedTimes[i]}）`,
-          description: 'PinCard 猫咪喂食提醒：该给毛孩子添粮换水啦',
+          description: 'PinCat 猫咪喂食提醒：该给毛孩子添粮换水啦',
           startTime: startMs,
           endTime: startMs + 15 * 60 * 1000,
           isAllDay: false,

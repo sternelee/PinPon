@@ -2,23 +2,23 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "PinCard AI 卡片"
+      "value": "PinCat AI 卡片"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "PinCard 主入口"
+      "value": "PinCat 主入口"
     },
     {
       "name": "EntryAbility_label",
-      "value": "PinCard"
+      "value": "PinCat"
     },
     {
       "name": "PinCardFormAbility_desc",
-      "value": "PinCard 动态卡片服务"
+      "value": "PinCat 动态卡片服务"
     },
     {
       "name": "widget_name_2x2",
-      "value": "PinCard 小组件"
+      "value": "PinCat 小组件"
     },
     {
       "name": "widget_desc_2x2",
@@ -26,7 +26,7 @@
     },
     {
       "name": "widget_name_2x4",
-      "value": "PinCard 趋势与洞察"
+      "value": "PinCat 趋势与洞察"
     },
     {
       "name": "widget_desc_2x4",

@@ -7,6 +7,7 @@ import { CardsTab } from './tabs/CardsTab';
 import { RoutinesTab } from './tabs/RoutinesTab';
 import { BOTS, PinTokens } from '../design/PinTokens';
 import { BotCharacter } from '../design/BotCharacters';
+import { MessageCircleIcon, LayoutGridIcon, ClockIcon } from '../design/AnimatedIcons';
 
 /**
  * 主入口：
@@ -89,7 +90,7 @@ struct Index {
 
       Blank()
       Column({ space: 12 }) {
-        Text('Welcome to PinCard.')
+        Text('Welcome to PinCat.')
           .fontSize(21)
           .fontWeight(FontWeight.Bold)
           .fontColor(PinTokens.textPrimary)
@@ -268,14 +269,14 @@ struct Index {
           .width('100%')
           .layoutWeight(1)
 
-          // 三段胶囊 Tab 轨道（参考视频：选中项黑色药丸）
+          // 三段胶囊 Tab 轨道（animateicons 动效图标 + 文字，点击触发对应动效）
           Row({ space: 4 }) {
-            this.segmentItem(0, '◉  Chat')
-            this.segmentItem(1, '▦  Widgets')
-            this.segmentItem(2, '◷  Routines')
+            this.segmentItem(0, 'Chat')
+            this.segmentItem(1, 'Widgets')
+            this.segmentItem(2, 'Routines')
           }
           .width('92%')
-          .height(42)
+          .height(50)
           .padding(4)
           .backgroundColor('#F1EDE8')
           .borderRadius(22)
@@ -290,19 +291,36 @@ struct Index {
     .height('100%')
   }
 
+  @State tabTriggers: number[] = [0, 0, 0];
+
   @Builder
   private segmentItem(index: number, label: string) {
-    Text(label)
-      .fontSize(12)
-      .fontColor(this.currentTab === index ? '#FFFFFF' : PinTokens.textSecondary)
-      .textAlign(TextAlign.Center)
-      .layoutWeight(1)
-      .height(34)
-      .padding({ top: 8 })
-      .backgroundColor(this.currentTab === index ? '#241E24' : '#00000000')
-      .borderRadius(19)
-      .onClick(() => {
-        this.currentTab = index;
-      })
+    Row({ space: 6 }) {
+      if (index === 0) {
+        MessageCircleIcon({ color: this.currentTab === index ? '#FFFFFF' : '#8E8A86', dim: 17, strokeW: 2.2, trigger: this.tabTriggers[0] })
+      } else if (index === 1) {
+        LayoutGridIcon({ color: this.currentTab === index ? '#FFFFFF' : '#8E8A86', dim: 16, strokeW: 2, trigger: this.tabTriggers[1] })
+      } else {
+        ClockIcon({ color: this.currentTab === index ? '#FFFFFF' : '#8E8A86', dim: 17, strokeW: 2.2, trigger: this.tabTriggers[2] })
+      }
+      Text(label)
+        .fontSize(13)
+        .fontColor(this.currentTab === index ? '#FFFFFF' : '#8E8A86')
+        .fontWeight(this.currentTab === index ? FontWeight.Medium : FontWeight.Normal)
+        .textAlign(TextAlign.Center)
+        .lineHeight(18)
+    }
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
+    .layoutWeight(1)
+    .height('100%')
+    .backgroundColor(this.currentTab === index ? '#241E24' : '#00000000')
+    .borderRadius(20)
+    .onClick(() => {
+      const next = this.tabTriggers.slice();
+      next[index] += 1;
+      this.tabTriggers = next;
+      this.currentTab = index;
+    })
   }
 }

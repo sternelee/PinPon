@@ -1,3 +1,5 @@
+import { CatPortrait } from './CatPortrait';
+
 /**
  * 程序化 Bot 角色：用 Canvas 绘制有圆润体积感的角色，不依赖外部图片资源。
  * pip  = 棕色小盆栽/水滴怪
@@ -171,6 +173,9 @@ export struct BotCharacter {
   }
 
   build() {
+    if (this.botId === 'bot_cat') {
+      CatPortrait({ dim: this.dim, furColor: '#F59E0B', hungry: true, showBowl: false })
+    } else {
     Canvas(this.ctx)
       .width(this.dim)
       .height(this.dim)
@@ -178,5 +183,6 @@ export struct BotCharacter {
         this.canvasReady = true;
         this.drawBody();
       })
+    }
   }
 }

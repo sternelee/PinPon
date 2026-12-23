@@ -1,10 +1,16 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
-import { WidgetDsl } from '../../widget/model/WidgetDsl';
+import { formBindingData, formProvider } from '@kit.FormKit';
+import { WidgetDsl, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
-import { PinTokens, botById } from '../../design/PinTokens';
+import { toBindingPayload } from '../../widget/sdui/ThemePalette';
+import { PinTokens } from '../../design/PinTokens';
+import { BotCharacter } from '../../design/BotCharacters';
+import {
+  ArrowLeftIcon, PlusIcon, PencilIcon, BotIcon, SquarePlusIcon, EllipsisIcon
+} from '../../design/AnimatedIcons';
 
 export class CardListItem {
   key: string = '';
@@ -13,19 +19,25 @@ export class CardListItem {
 }
 
 /**
- * Widgets Tab：极简 2 列卡片流 + 单卡详情（参考视频风格）。
- * 审查修正：
- *  - 上屏状态直接用 widgets.on_screen 列（listWidgets 一次带回），不再逐卡 getBoundFormIds；
- *  - 去掉 onVisibleAreaChange（每次比例跨越都触发），改为父组件传入 active + @Watch 只在切到本 Tab 时刷新；
- *  - 轮播 key 加 onScreen/版本号，确保 WaterFlow 复用时 onScreen 标签能刷新。
+ * Widgets Tab：全部使用 animateicons 矢量动效图标（无 emoji / 无字符图标）。
+ * 详情页支持真实操作：+1、Edit 微调（换色/改目标）、Link bot 换绑 Bot、Home Screen 一键加桌、··· 重置进度。
  */
 @Component
 export struct CardsTab {
   @State items: CardListItem[] = [];
   @State selected: WidgetDsl | null = null;
+  @State plusTrigger: number = 0;
+  @State editTrigger: number = 0;
+  @State botTrigger: number = 0;
+  @State moreTrigger: number = 0;
+  @State homeTrigger: number = 0;
+  @State showEditPopup: boolean = false;
+  @State showBotPopup: boolean = false;
+  @State showHomePopup: boolean = false;
+  @State homeSc: number = 1;
+  @State homeRot: number = 0;
   @Prop bundleName: string = '';
   @Prop @Watch('onActiveChange') active: boolean = false;
-  @Prop refreshTick: number = 0;
   private reloading: boolean = false;
   private version: number = 0;
 
@@ -51,9 +63,8 @@ export struct CardsTab {
     try {
       const repo = WidgetRepository.getInstance(this.ctx());
       const list = await repo.listWidgets();
-      const items: CardListItem[] = [];
-      // 已上屏的排前面
       const onScreenIds = await repo.listOnScreenIds();
+      const items: CardListItem[] = [];
       for (let i = 0; i < list.length; i++) {
         const it = new CardListItem();
         this.version += 1;
@@ -78,17 +89,90 @@ export struct CardsTab {
     }
   }
 
+  /** 更新卡片后同步推送到已上屏的所有桌面实例 */
+  private async persistAndSync(updated: WidgetDsl, hint: string): Promise<void> {
+    const repo = WidgetRepository.getInstance(this.ctx());
+    await repo.saveWidget(updated);
+    const ids = await repo.getBoundFormIds(updated.widgetId);
+    const binding = formBindingData.createFormBindingData(toBindingPayload(updated));
+    for (let i = 0; i < ids.length; i++) {
+      try {
+        await formProvider.updateForm(ids[i], binding);
+      } catch (e) {
+        // ignore
+      }
+    }
+    this.selected = updated;
+    await this.reload();
+    promptAction.showToast({ message: hint });
+  }
+
+  private async addOne(w: WidgetDsl): Promise<void> {
+    this.plusTrigger += 1;
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const updated = await repo.logProgress(w.widgetId, 'increment', 1);
+    if (updated !== null) {
+      this.selected = updated;
+      await this.reload();
+    }
+  }
+
+  private async applyThemePreset(preset: string): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const updated = await repo.applyPatch(this.selected.widgetId, { preset: preset } as WidgetPatch);
+    if (updated !== null) {
+      await this.persistAndSync(updated, '已切换配色');
+    }
+  }
+
+  private async applyTargetDelta(delta: number): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const newTarget = Math.max(1, this.selected.data.target + delta);
+    const updated = await repo.applyPatch(this.selected.widgetId, { target: newTarget } as WidgetPatch);
+    if (updated !== null) {
+      await this.persistAndSync(updated, `目标已改为 ${newTarget}`);
+    }
+  }
+
+  private async applyBot(botId: string, botName: string): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const updated: WidgetDsl = JSON.parse(JSON.stringify(this.selected)) as WidgetDsl;
+    updated.botId = botId;
+    await this.persistAndSync(updated, `已关联到 ${botName}`);
+  }
+
+  private async resetProgress(): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const updated = await repo.logProgress(this.selected.widgetId, 'set', 0);
+    if (updated !== null) {
+      await this.persistAndSync(updated, '进度已清零');
+    }
+  }
+
   @Builder
   private tile(item: CardListItem) {
     Column({ space: 8 }) {
       WidgetPreview({ dsl: item.dsl, compact: true, showPinHint: false, forceSquare: true })
       Row({ space: 6 }) {
-        Text(item.onScreen ? '● On screen' : 'Draft')
-          .fontSize(10)
+        Circle({ width: 6, height: 6 })
+          .fill(item.onScreen ? '#22C55E' : '#D6D3D1')
+        Text(item.onScreen ? '已上屏' : '草稿')
+          .fontSize(12)
           .fontColor(item.onScreen ? PinTokens.success : PinTokens.textTertiary)
         Blank()
-        Text(botById(item.dsl!.botId).name + ' · ' + item.dsl!.size)
-          .fontSize(10)
+        Text(item.dsl!.size)
+          .fontSize(12)
           .fontColor(PinTokens.textTertiary)
       }
       .width('100%')
@@ -102,101 +186,219 @@ export struct CardsTab {
 
   @Builder
   private detailPage(w: WidgetDsl) {
-    Column() {
-      // 顶部导航：← 标题（右侧 ···）
-      Row() {
-        Text('‹')
-          .fontSize(28)
-          .fontWeight(FontWeight.Lighter)
-          .fontColor(PinTokens.textPrimary)
-          .width(32)
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column() {
+        // 顶部导航：左箭头 / 标题 / Bot 角色 / 更多三点
+        Row({ space: 8 }) {
+          Row() {
+            ArrowLeftIcon({ color: PinTokens.textPrimary, dim: 24, strokeW: 2.2 })
+          }
+          .width(40).height(40)
+          .justifyContent(FlexAlign.Center)
           .onClick(() => {
             this.selected = null;
           })
-        Text(w.title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(PinTokens.textPrimary)
-        Blank()
-        Text(botById(w.botId).emoji)
-          .fontSize(15)
-        Text('···')
-          .fontSize(15)
-          .fontColor(PinTokens.textSecondary)
-          .margin({ left: 14 })
-      }
-      .width('100%')
-      .padding({ left: 14, right: 18, top: 14, bottom: 10 })
 
-      // 居中大卡片 + + Add 1
-      Column({ space: 22 }) {
-        Column() {
-          WidgetPreview({ dsl: w, compact: false, showPinHint: false })
-        }
-        .id('pincard_detail_preview')
-        .width('72%')
+          Text(w.title)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(PinTokens.textPrimary)
+          Blank()
 
-        Row({ space: 6 }) {
-          Text('+').fontSize(16).fontColor(PinTokens.textPrimary)
-          Text('Add 1').fontSize(13).fontColor(PinTokens.textPrimary).fontWeight(FontWeight.Medium)
-        }
-        .padding({ left: 20, right: 20, top: 11, bottom: 11 })
-        .backgroundColor('#FFFFFF')
-        .borderRadius(22)
-        .shadow({ radius: 18, color: '#14000000', offsetX: 0, offsetY: 6 })
-        .onClick(async () => {
-          const repo = WidgetRepository.getInstance(this.ctx());
-          const updated = await repo.logProgress(w.widgetId, 'increment', 1);
-          if (updated !== null) {
-            this.selected = updated;
-            await this.reload();
+          Row() {
+            BotCharacter({ botId: w.botId, dim: 30 })
           }
-        })
-      }
-      .alignItems(HorizontalAlign.Center)
-      .justifyContent(FlexAlign.Center)
-      .layoutWeight(1)
-      .width('100%')
-
-      // 底部三动作：Edit / Link bot / Home Screen
-      Row() {
-        this.bottomAction('▦', 'Edit', '去对话里说“换成暖橙色”即可微调')
-        this.bottomAction('🔗', 'Link bot', `当前关联：${botById(w.botId).name}`)
-        Column({ space: 6 }) {
-          PinToDesktopButton({
-            widgetId: w.widgetId,
-            widgetSize: w.size,
-            bundleName: this.bundleName,
-            dsl: w,
-            previewId: 'pincard_detail_preview',
-            label: 'Home Screen',
-            filled: false,
-            buttonColor: PinTokens.actionBlue
+          .width(36).height(36)
+          .justifyContent(FlexAlign.Center)
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) {
+              this.botTrigger += 1;
+            }
           })
-            .height(24)
-          Text('Home Screen').fontSize(11).fontColor(PinTokens.actionBlue)
+
+          Row() {
+            EllipsisIcon({ color: PinTokens.textSecondary, dim: 22, strokeW: 2, trigger: this.moreTrigger })
+          }
+          .width(40).height(40)
+          .justifyContent(FlexAlign.Center)
+          .bindMenu(this.moreMenu(w))
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) {
+              this.moreTrigger += 1;
+            }
+          })
         }
+        .width('100%')
+        .padding({ left: 12, right: 14, top: 12, bottom: 6 })
+
+        // 居中大卡片 + + Add 1
+        Column({ space: 22 }) {
+          Column() {
+            WidgetPreview({ dsl: w, compact: false, showPinHint: false })
+          }
+          .id('pincard_detail_preview')
+          .width('72%')
+
+          Row({ space: 8 }) {
+            PlusIcon({ color: PinTokens.textPrimary, dim: 18, strokeW: 2.2, trigger: this.plusTrigger })
+            Text('Add 1').fontSize(14).fontColor(PinTokens.textPrimary).fontWeight(FontWeight.Medium)
+          }
+          .padding({ left: 22, right: 22, top: 12, bottom: 12 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(22)
+          .shadow({ radius: 18, color: '#14000000', offsetX: 0, offsetY: 6 })
+          .onClick(() => this.addOne(w))
+        }
+        .alignItems(HorizontalAlign.Center)
+        .justifyContent(FlexAlign.Center)
         .layoutWeight(1)
+        .width('100%')
+
+        // 底部三动作：受控 onClick 播动效 + 白色气泡菜单（不被系统 bindMenu 冲掉动画）
+        Row() {
+          Column({ space: 6 }) {
+            PencilIcon({ color: PinTokens.textPrimary, dim: 20, strokeW: 2, trigger: this.editTrigger })
+            Text('Edit').fontSize(12).fontColor(PinTokens.textSecondary)
+          }
+          .layoutWeight(1)
+          .height(52)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.editTrigger += 1;
+            this.showBotPopup = false;
+            this.showEditPopup = !this.showEditPopup;
+          })
+
+          Column({ space: 6 }) {
+            BotIcon({ color: PinTokens.textPrimary, dim: 20, strokeW: 2, trigger: this.botTrigger })
+            Text('Link bot').fontSize(12).fontColor(PinTokens.textSecondary)
+          }
+          .layoutWeight(1)
+          .height(52)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.botTrigger += 1;
+            this.showEditPopup = false;
+            this.showBotPopup = !this.showBotPopup;
+          })
+
+          Column({ space: 6 }) {
+            SquarePlusIcon({ color: PinTokens.actionBlue, dim: 20, strokeW: 2, trigger: this.homeTrigger })
+            Text('Home Screen').fontSize(12).fontColor(PinTokens.actionBlue)
+          }
+          .layoutWeight(1)
+          .height(52)
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            
+            this.homeTrigger += 1;
+            this.showEditPopup = false;
+            this.showBotPopup = false;
+            this.showHomePopup = !this.showHomePopup;
+          })
+        }
+        .width('100%')
+        .padding({ bottom: 30, top: 8 })
       }
       .width('100%')
-      .alignItems(VerticalAlign.Top)
-      .padding({ bottom: 32, top: 8 })
+      .height('100%')
+      .backgroundColor(PinTokens.bgPage)
+
+      // 自绘气泡菜单：遮罩与菜单卡片是兄弟节点（避免父子 onClick 互相抢占）
+      if (this.showEditPopup || this.showBotPopup || this.showHomePopup) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .backgroundColor('#0A000000')
+          .onClick(() => {
+            this.showEditPopup = false;
+            this.showBotPopup = false;
+            this.showHomePopup = false;
+          })
+
+        Column() {
+          Column() {
+            if (this.showEditPopup) {
+              Text('快速微调').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+                .width('100%').padding({ bottom: 8 })
+              ForEach(['目标 + 5', '目标 - 5', '配色：暖橙玻璃', '配色：深邃午夜蓝', '配色：森林绿', '配色：奶油白', '配色：深紫渐变'], (label: string) => {
+                Text(label)
+                  .fontSize(14).fontColor(PinTokens.textPrimary).width('100%')
+                  .padding({ top: 9, bottom: 9, left: 4, right: 4 })
+                  .onClick(() => {
+                    if (label === '目标 + 5') this.applyTargetDelta(5);
+                    else if (label === '目标 - 5') this.applyTargetDelta(-5);
+                    else if (label.indexOf('暖橙') >= 0) this.applyThemePreset('warm_orange');
+                    else if (label.indexOf('午夜') >= 0) this.applyThemePreset('midnight_blue');
+                    else if (label.indexOf('森林') >= 0) this.applyThemePreset('forest_green');
+                    else if (label.indexOf('奶油') >= 0) this.applyThemePreset('cream_white');
+                    else this.applyThemePreset('plum_glass');
+                    this.showEditPopup = false;
+                  })
+              }, (label: string) => label)
+            } else if (this.showBotPopup) {
+              Text('关联到 Bot').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+                .width('100%').padding({ bottom: 8 })
+              ForEach(['滴答（习惯 Bot）', '迈步（运动 Bot）', '晴雨（通勤 Bot）', '日程（效率 Bot）', '喵呜（猫咪 Bot）'], (label: string) => {
+                Text(label)
+                  .fontSize(14).fontColor(PinTokens.textPrimary).width('100%')
+                  .padding({ top: 9, bottom: 9, left: 4, right: 4 })
+                  .onClick(() => {
+                    const mapIds = ['bot_habit', 'bot_fitness', 'bot_weather', 'bot_calendar', 'bot_cat'];
+                    const labels = ['滴答（习惯 Bot）', '迈步（运动 Bot）', '晴雨（通勤 Bot）', '日程（效率 Bot）', '喵呜（猫咪 Bot）'];
+                    const idx = labels.indexOf(label);
+                    this.applyBot(mapIds[idx], label.split('（')[0]);
+                    this.showBotPopup = false;
+                  })
+              }, (label: string) => label)
+            } else if (this.showHomePopup) {
+              Text('添加到桌面').fontSize(13).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+                .margin({ bottom: 8 })
+              Row() {
+                if (this.selected !== null) {
+                  PinToDesktopButton({
+                    widgetId: this.selected.widgetId,
+                    widgetSize: this.selected.size,
+                    bundleName: this.bundleName,
+                    dsl: this.selected,
+                    previewId: 'pincard_detail_preview',
+                    label: '添加至主屏幕',
+                    compact: true
+                  })
+                }
+              }
+            }
+          }
+          .padding(12)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(18)
+          .shadow({ radius: 20, color: '#22000000', offsetY: 6 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.End)
+        .alignItems(this.showEditPopup ? HorizontalAlign.Start : (this.showBotPopup ? HorizontalAlign.Center : HorizontalAlign.End))
+        .padding({
+          left: this.showEditPopup ? 20 : 0,
+          right: this.showHomePopup ? 20 : 0,
+          bottom: 86
+        })
+        .hitTestBehavior(HitTestMode.Transparent)
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(PinTokens.bgPage)
   }
 
   @Builder
-  private bottomAction(icon: string, label: string, hint: string) {
-    Column({ space: 6 }) {
-      Text(icon).fontSize(17).fontColor(PinTokens.textPrimary).height(24)
-      Text(label).fontSize(11).fontColor(PinTokens.textSecondary)
+  private moreMenu(w: WidgetDsl) {
+    Menu() {
+      MenuItem({ content: '重置今日进度为 0' })
+        .onClick(() => this.resetProgress())
+      MenuItem({ content: '恢复默认配色' })
+        .onClick(() => this.applyThemePreset('plum_glass'))
+      MenuItem({ content: `查看 ID：${w.widgetId.substring(0, 12)}…` })
     }
-    .layoutWeight(1)
-    .onClick(() => {
-      promptAction.showToast({ message: hint });
-    })
   }
 
   build() {
@@ -209,7 +411,7 @@ export struct CardsTab {
             .fontColor(PinTokens.textPrimary)
           Blank()
           Text(`${this.items.length} saved`)
-            .fontSize(11)
+            .fontSize(13)
             .fontColor(PinTokens.textSecondary)
         }
         .width('100%')
@@ -217,7 +419,9 @@ export struct CardsTab {
 
         if (this.items.length === 0) {
           Column() {
-            Text('No widgets yet').fontSize(14).fontColor(PinTokens.textSecondary)
+            Text('还没有卡片，去对话里创建一张吧')
+              .fontSize(14)
+              .fontColor(PinTokens.textSecondary)
           }
           .layoutWeight(1)
           .width('100%')
