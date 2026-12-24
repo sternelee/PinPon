@@ -526,81 +526,39 @@ export struct ChatTab {
 
   // ==================== 右侧悬浮深色 Bot Dock ====================
 
-  /**
-   * 异形 Dock 轮廓路径（单位 px）：
-   * 宽 W=62vp、高 H=310vp，右侧贴屏幕边。
-   * 走向：左上圆角 → 左边下行 → 内凹弧1 → 下行 → 内凹弧2 → 下行 → 左下圆角 → 右下角 → 右上角 → 闭合。
-   * 内凹弧用「半径 r 的圆弧向右凹进」实现：A r r 0 0 0/1 控制凹凸方向。
-   */
-  private dockShapeCommands(): string {
-    const W = vp2px(62);
-    const H = vp2px(310);
-    const R = vp2px(30);
-    const r = vp2px(17);
-    const x0 = vp2px(22);
-    const n1Top = vp2px(42);
-    const n2Top = vp2px(234);
-    const seg = r * 2;
-
-    let cmd = '';
-    cmd += 'M' + (x0 + R) + ' 0 ';
-    cmd += 'L' + W + ' 0 ';
-    cmd += 'L' + W + ' ' + H + ' ';
-    cmd += 'L' + (x0 + R) + ' ' + H + ' ';
-    cmd += 'A' + R + ' ' + R + ' 0 0 1 ' + x0 + ' ' + (H - R) + ' ';
-    cmd += 'L' + x0 + ' ' + (n2Top + seg) + ' ';
-    cmd += 'A' + r + ' ' + r + ' 0 0 0 ' + x0 + ' ' + n2Top + ' ';
-    cmd += 'L' + x0 + ' ' + (n1Top + seg) + ' ';
-    cmd += 'A' + r + ' ' + r + ' 0 0 0 ' + x0 + ' ' + n1Top + ' ';
-    cmd += 'L' + x0 + ' ' + R + ' ';
-    cmd += 'A' + R + ' ' + R + ' 0 0 1 ' + (x0 + R) + ' 0 Z';
-    return cmd;
-  }
-
   @Builder
   private personaDock() {
-    // ===== 贴边异形 Dock（参考 pi-bunny）=====
-    // 用 Path 画真正的异形轮廓：右侧贴边直线 + 上下圆角 + 左边缘两段内凹弧。
-    // 注意：ArkUI Path.commands 的坐标单位是 px（不是 vp），所以全部用 vp2px() 换算。
-    Stack({ alignContent: Alignment.TopStart }) {
-      Path()
-        .width(62)
-        .height(310)
-        .commands(this.dockShapeCommands())
-        .fill('rgba(9,14,22,0.90)')
-        .hitTestBehavior(HitTestMode.None)
-
-      // 内容层：Bot 列表
-      Column({ space: 0 }) {
-        ForEach(PERSONA_THEMES, (p: PersonaTheme) => {
-          Column({ space: 1 }) {
-            MiniBotFace({ botId: p.id, dim: 26, trigger: 0 })
-            Text(p.shortName)
-              .fontSize(p.shortName.length > 5 ? 7.5 : 8.5)
-              .fontWeight(this.selectedBotId === p.id ? FontWeight.Bold : FontWeight.Medium)
-              .fontColor(this.selectedBotId === p.id ? '#FFFFFF' : 'rgba(255,255,255,0.55)')
-              .maxLines(1)
-          }
-          .width(52)
-          .height(48)
-          .justifyContent(FlexAlign.Center)
-          .borderRadius({ topLeft: 16, bottomLeft: 16, topRight: 0, bottomRight: 0 })
-          .backgroundColor(this.selectedBotId === p.id ? 'rgba(255,255,255,0.15)' : 'rgba(255,255,255,0)')
-          .animation({ duration: 260, curve: Curve.EaseInOut })
-          .onClick(() => {
-            this.switchBot(p.id);
-          })
-        }, (p: PersonaTheme) => p.id)
-      }
-      .width(58)
-      .height(310)
-      .padding({ top: 6, bottom: 6, left: 6 })
-      .justifyContent(FlexAlign.Center)
+    // ===== 贴边 Dock（参考 pi-bunny）：整条左圆右直胶囊 + 选中项向左微凸形成缩腰感 =====
+    Column({ space: 0 }) {
+      ForEach(PERSONA_THEMES, (p: PersonaTheme) => {
+        Column({ space: 1 }) {
+          MiniBotFace({ botId: p.id, dim: 26, trigger: 0 })
+          Text(p.shortName)
+            .fontSize(p.shortName.length > 5 ? 7.5 : 8.5)
+            .fontWeight(this.selectedBotId === p.id ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.selectedBotId === p.id ? '#FFFFFF' : 'rgba(255,255,255,0.55)')
+            .maxLines(1)
+        }
+        .width(52)
+        .height(48)
+        .justifyContent(FlexAlign.Center)
+        // 选中项向左微凸 6vp，左右圆角胶囊；未选中不凸出
+        .margin({ left: this.selectedBotId === p.id ? -4 : 0, right: 2 })
+        .borderRadius(24)
+        .backgroundColor(this.selectedBotId === p.id ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0)')
+        .animation({ duration: 260, curve: Curve.EaseInOut })
+        .onClick(() => {
+          this.switchBot(p.id);
+        })
+      }, (p: PersonaTheme) => p.id)
     }
     .width(62)
-    .height(310)
+    .padding({ top: 8, bottom: 8, left: 6, right: 0 })
+    .backgroundColor('rgba(9,14,22,0.90)')
+    // 上下两端超大圆角（左侧），右侧平齐贴屏
+    .borderRadius({ topLeft: 34, bottomLeft: 34, topRight: 0, bottomRight: 0 })
     .position({ x: '100%', y: '46%' })
-    .markAnchor({ x: 62, y: 155 })
+    .markAnchor({ x: 62, y: 158 })
     .translate({ x: this.dockOpen ? 0 : 76 })
     .opacity(this.dockOpen ? 1 : 0)
     .enabled(this.dockOpen)
