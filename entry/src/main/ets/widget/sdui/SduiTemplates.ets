@@ -997,6 +997,136 @@ export struct TrainArrivalCard {
   }
 }
 
+
+/** 今日日程卡：日历贴纸 + 下一场日程 + 今日数量（数据源 calendar_next） */
+@Component
+export struct DailyScheduleCard {
+  @Prop title: string = '今日日程';
+  @Prop current: number = 0;        // 今日日程数
+  @Prop subtitle: string = '';      // 下一场（timeText + title）
+  @Prop insight: string = '';       // 地点
+  @Prop motionType: string = 'auto';
+  @State bellOpacity: number = 0.6;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 2000, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.bellOpacity = 1.0;
+    });
+  }
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#3A4A6B')
+        Blank()
+        Text(`${this.current} 场`).fontSize(11).fontColor('#7A8AAB')
+      }.width('100%')
+
+      Row({ space: 10 }) {
+        StickerGlyph({ stickerKey: 'calendar', dim: 52 })
+          .opacity(this.bellOpacity)
+        Column({ space: 3 }) {
+          if (this.subtitle.length > 0) {
+            Text(this.subtitle)
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#22304A')
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          } else {
+            Text('今天没有日程')
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#7A8AAB')
+          }
+          if (this.insight.length > 0) {
+            Text(this.insight)
+              .fontSize(11)
+              .fontColor('#8A97B5')
+              .maxLines(1)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 12 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#E8EEFF', 0.0], ['#F4F7FF', 1.0]] })
+  }
+}
+
+/** 今日步数卡：运动鞋贴纸 + 步数大数字 + 目标进度（数据源 health_steps） */
+@Component
+export struct DailyStepsCard {
+  @Prop title: string = '今日步数';
+  @Prop current: number = 0;
+  @Prop target: number = 8000;
+  @Prop subtitle: string = '';
+  @Prop motionType: string = 'auto';
+  @State shoeAngle: number = -8;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 900, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.shoeAngle = 8;
+    });
+  }
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#2B4A3A')
+        Blank()
+        Text(`目标 ${this.target}`).fontSize(11).fontColor('#6A8A7A')
+      }.width('100%')
+
+      Row({ space: 10 }) {
+        StickerGlyph({ stickerKey: 'sneaker', dim: 52 })
+          .rotate({ angle: this.shoeAngle })
+        Column({ space: 2 }) {
+          Text(`${this.current}`)
+            .fontSize(36)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1E3A2C')
+          Text('步')
+            .fontSize(12)
+            .fontColor('#6A8A7A')
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 10 })
+
+      // 进度条
+      Row() {
+        Row()
+          .width(`${Math.min(100, this.target > 0 ? (this.current / this.target) * 100 : 0)}%`)
+          .height(6)
+          .backgroundColor('#4CAF7D')
+          .borderRadius(3)
+      }
+      .width('100%')
+      .height(6)
+      .backgroundColor('#D8E8DE')
+      .borderRadius(3)
+      .margin({ top: 10 })
+      .clip(true)
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#E4F5EA', 0.0], ['#F0FAF3', 1.0]] })
+  }
+}
+
 /**
  * SDUI 分发器：卡片入口组件只负责接收 LocalStorage 原始字段，再交给对应原子模板。
  * 后续接入 LLM 新模板时，只需扩展 WidgetTemplate + 在此注册分支。
@@ -1031,7 +1161,11 @@ export struct WidgetSduiRenderer {
 
   build() {
     Column() {
-      if (this.template === 'custom_card') {
+      if (this.template === 'daily_schedule') {
+        DailyScheduleCard({ title: this.title, current: this.current, subtitle: this.subtitle, insight: this.insight, motionType: this.motionType })
+      } else if (this.template === 'daily_steps') {
+        DailyStepsCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, motionType: this.motionType })
+      } else if (this.template === 'custom_card') {
         CustomCardRenderer({ specJson: this.customSpecJson, widgetId: this.widgetId })
       } else if (this.template === 'journal_sticker') {
         JournalStickerCard({

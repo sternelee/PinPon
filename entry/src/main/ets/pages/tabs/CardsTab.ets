@@ -55,14 +55,21 @@ export struct CardsTab {
   /** 新模板演示卡（awe0_io 风格）：不存在时插入，方便直接看到新模板效果 */
   private async ensureTemplateDemos(): Promise<void> {
     const repo = WidgetRepository.getInstance(this.ctx());
-    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train', 'demo_custom'];
-    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card'];
+    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train', 'demo_custom', 'demo_schedule', 'demo_steps'];
+    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card', 'daily_schedule', 'daily_steps'];
     for (let i = 0; i < demoIds.length; i++) {
       const existing = await repo.getWidget(demoIds[i]);
       if (existing === null) {
         const dsl = createDefaultWidget(demoIds[i], demoTemplates[i]);
         if (demoIds[i] === 'demo_custom') {
           dsl.data.customSpecJson = this.demoCustomSpecJson();
+        }
+        if (demoIds[i] === 'demo_schedule') {
+          dsl.data.source = 'calendar_next';
+        }
+        if (demoIds[i] === 'demo_steps') {
+          dsl.data.source = 'health_steps';
+          dsl.data.target = 8000;
         }
         await repo.saveWidget(dsl);
       } else if (demoIds[i] === 'demo_custom' && existing.data.customSpecJson.length === 0) {
@@ -71,6 +78,9 @@ export struct CardsTab {
         await repo.saveWidget(existing);
       }
     }
+    // 数据卡创建后立即采集一次真实设备数据（日程/步数）
+    await repo.refreshWidgetData('demo_schedule');
+    await repo.refreshWidgetData('demo_steps');
     this.reload();
   }
 

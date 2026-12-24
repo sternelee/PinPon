@@ -111,6 +111,25 @@ export struct WidgetPreview {
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+    } else if (this.dsl !== null && (this.dsl!.template === 'daily_schedule' || this.dsl!.template === 'daily_steps')) {
+      // 数据驱动卡（日程/步数）预览
+      Column() {
+        WidgetSduiRenderer({
+          template: this.dsl!.template,
+          widgetId: this.dsl!.widgetId,
+          title: this.dsl!.title,
+          current: this.dsl!.data.current,
+          target: this.dsl!.data.target,
+          subtitle: this.dsl!.data.subtitle,
+          insight: this.dsl!.data.insight,
+          motionType: this.dsl!.data.motionType
+        })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
     } else if (this.dsl !== null && this.dsl!.template === 'custom_card') {
       // 组件树 DSL 自由布局卡预览
       Column() {

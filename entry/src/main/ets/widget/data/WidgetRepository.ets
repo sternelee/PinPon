@@ -1,6 +1,7 @@
 import { relationalStore } from '@kit.ArkData';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { preferences } from '@kit.ArkData';
+import { fetchCalendarSummary, fetchTodaySteps, fetchAppUsageToday, formatDuration } from './DeviceDataService';
 import { common } from '@kit.AbilityKit';
 import {
   createDefaultWidget,
@@ -304,7 +305,8 @@ export class WidgetRepository {
         return null;
       }
       if (action === 'refresh') {
-        // 预留天气 / 日程等远端数据源拉取入口，目前直接回写最新时间戳触发刷新
+        // 按数据源采集真实设备数据后回写（取不到则保留原值）
+        await this.hydrateFromDevice(current);
         await this.saveWidget(current);
         store.commit();
         return current;
@@ -621,6 +623,49 @@ export class WidgetRepository {
   /**
    * 对话打卡：支持 increment（含负数撤销）与 set 两种模式，最低不小于 0。
    */
+  /** 按 widgetId 直接采集设备数据并保存（创建数据卡后立即调用，无需走 formId 映射） */
+  async refreshWidgetData(widgetId: string): Promise<WidgetDsl | null> {
+    const dsl = await this.getWidget(widgetId);
+    if (dsl === null) {
+      return null;
+    }
+    await this.hydrateFromDevice(dsl);
+    await this.saveWidget(dsl);
+    return dsl;
+  }
+
+  /** 按 data.source 采集设备数据并更新到 DSL（日历/步数/使用时长） */
+  private async hydrateFromDevice(dsl: WidgetDsl): Promise<void> {
+    const src = dsl.data.source;
+    try {
+      if (src === 'calendar_next') {
+        const summary = await fetchCalendarSummary(this.context);
+        dsl.data.current = summary.todayCount;
+        if (summary.next !== null) {
+          dsl.data.subtitle = `${summary.next.timeText} ${summary.next.title}`;
+          dsl.data.insight = summary.next.location.length > 0 ? `地点：${summary.next.location}` : '';
+        } else {
+          dsl.data.subtitle = summary.todayCount > 0 ? '今日日程已结束' : '今天没有日程';
+        }
+        if (summary.todayTitles.length > 0) {
+          dsl.data.tasksJson = JSON.stringify(summary.todayTitles);
+        }
+      } else if (src === 'health_steps') {
+        const steps = await fetchTodaySteps();
+        if (steps > 0) {
+          dsl.data.current = steps;
+        }
+        dsl.data.subtitle = steps > 0 ? '今日已走步数' : '走起路来，数据就来了';
+      } else if (src === 'app_usage') {
+        const usage = await fetchAppUsageToday(this.context);
+        dsl.data.current = Math.floor(usage / 60000);  // 分钟
+        dsl.data.subtitle = `今日使用 ${formatDuration(usage)}`;
+      }
+    } catch (e) {
+      // 采集失败保留原值，不阻断刷新
+    }
+  }
+
   async logProgress(widgetId: string, mode: string, value: number): Promise<WidgetDsl | null> {
     const store = await this.getStore();
     store.beginTransaction();
