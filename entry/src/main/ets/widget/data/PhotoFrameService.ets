@@ -29,11 +29,8 @@ function copyToSandbox(context: common.UIAbilityContext, uri: string): string {
   }
 }
 
-/** 调系统相册选一张照片，复制到沙箱后创建相框卡并返回 widgetId（取消返回空串） */
-export async function pickPhotoAndCreateFrame(
-  context: common.UIAbilityContext,
-  frame: string = 'polaroid'
-): Promise<string> {
+/** 只选图：调系统相册选一张照片并复制到沙箱，返回永久路径（取消/失败返回空串） */
+export async function pickPhotoUri(context: common.UIAbilityContext): Promise<string> {
   try {
     const picker = new photoAccessHelper.PhotoViewPicker();
     const options = new photoAccessHelper.PhotoSelectOptions();
@@ -43,20 +40,36 @@ export async function pickPhotoAndCreateFrame(
     if (result === null || result.photoUris === null || result.photoUris.length === 0) {
       return '';
     }
-    const uri = result.photoUris[0];
-    const sandboxPath = copyToSandbox(context, uri);
-    if (sandboxPath.length === 0) {
-      return '';
-    }
-    const repo = WidgetRepository.getInstance(context);
-    const id = `w_photo_${Date.now().toString(36)}`;
-    const dsl = createDefaultWidget(id, 'photo_frame');
-    dsl.data.photoUri = sandboxPath;
-    dsl.data.photoFrame = frame;
-    dsl.title = frame === 'poster' ? '照片海报' : (frame === 'desk_calendar' ? '照片台历' : '照片相框');
-    await repo.saveWidget(dsl);
-    return id;
+    return copyToSandbox(context, result.photoUris[0]);
   } catch (e) {
     return '';
   }
+}
+
+/** 用已选好的沙箱照片，按样式创建相框卡并返回 widgetId */
+export async function createFrameWithPhoto(
+  context: common.UIAbilityContext,
+  sandboxPath: string,
+  frame: string = 'polaroid'
+): Promise<string> {
+  if (sandboxPath.length === 0) {
+    return '';
+  }
+  const repo = WidgetRepository.getInstance(context);
+  const id = `w_photo_${Date.now().toString(36)}`;
+  const dsl = createDefaultWidget(id, 'photo_frame');
+  dsl.data.photoUri = sandboxPath;
+  dsl.data.photoFrame = frame;
+  dsl.title = frame === 'poster' ? '照片海报' : (frame === 'desk_calendar' ? '照片台历' : '照片相框');
+  await repo.saveWidget(dsl);
+  return id;
+}
+
+/** 兼容旧接口：选图 + 创建（保留以防其他调用方） */
+export async function pickPhotoAndCreateFrame(
+  context: common.UIAbilityContext,
+  frame: string = 'polaroid'
+): Promise<string> {
+  const uri = await pickPhotoUri(context);
+  return createFrameWithPhoto(context, uri, frame);
 }

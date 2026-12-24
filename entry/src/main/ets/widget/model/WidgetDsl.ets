@@ -28,6 +28,8 @@ export interface WidgetDataSpec {
   tasksJson: string;        // 手帐事项 JSON 数组（journal_sticker 模板使用）
   photoUri: string;         // 用户选择的照片 URI（photo_frame 模板）
   photoFrame: string;       // 相框样式：polaroid(拍立得)/poster(海报)/desk_calendar(台历)
+  imageZoom: number;        // 图片缩放（相框编辑）
+  imageFit: string;         // 裁剪模式：cover/contain
   customSpecJson: string;   // 组件树 DSL（custom_card 模板的 CustomCardSpec JSON）
   stickerSpecJson: string;  // AI 贴纸绘制指令集（StickerSpec JSON，配合 stickerSpecKey 使用）
   motionType: string;       // 动效类型：auto/none/slide_loop/rotate_loop/float_loop/pulse_loop/blink_loop/flip_loop
@@ -346,6 +348,8 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
       tasksJson: defaultJournalItemsJson(),
       photoUri: '',
       photoFrame: 'polaroid',
+      imageZoom: 1.0,
+      imageFit: 'cover',
       customSpecJson: '',
       stickerSpecJson: '',
       motionType: 'auto',
@@ -425,6 +429,8 @@ export function normalizeWidgetDsl(rawJson: string, fallbackWidgetId: string): W
       tasksJson: readString(dataRaw, 'tasks_json', base.data.tasksJson),
       photoUri: readString(dataRaw, 'photo_uri', base.data.photoUri),
       photoFrame: readString(dataRaw, 'photo_frame', base.data.photoFrame),
+      imageZoom: readNumber(dataRaw, 'image_zoom', base.data.imageZoom),
+      imageFit: readString(dataRaw, 'image_fit', base.data.imageFit),
       customSpecJson: readString(dataRaw, 'custom_spec', base.data.customSpecJson),
       stickerSpecJson: readString(dataRaw, 'sticker_spec', base.data.stickerSpecJson),
       motionType: readString(dataRaw, 'motion_type', base.data.motionType),

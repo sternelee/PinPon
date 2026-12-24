@@ -119,7 +119,9 @@ export struct WidgetPreview {
           photoUri: this.dsl!.data.photoUri,
           photoFrame: this.dsl!.data.photoFrame,
           subtitle: this.dsl!.data.subtitle,
-          motionType: this.dsl!.data.motionType
+          motionType: this.dsl!.data.motionType,
+          imageZoom: this.dsl!.data.imageZoom,
+          imageFit: this.dsl!.data.imageFit
         })
       }
       .width('100%')

@@ -133,6 +133,8 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     'tasksJson': dsl.data.tasksJson,
     'photoUri': dsl.data.photoUri,
     'photoFrame': dsl.data.photoFrame,
+    'imageZoom': dsl.data.imageZoom,
+    'imageFit': dsl.data.imageFit,
     'customSpecJson': dsl.data.customSpecJson,
     'stickerSpecJson': dsl.data.stickerSpecJson,
     'motionType': dsl.data.motionType,

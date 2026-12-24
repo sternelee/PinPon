@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
-import { pickPhotoAndCreateFrame } from '../../widget/data/PhotoFrameService';
+import { pickPhotoUri, createFrameWithPhoto } from '../../widget/data/PhotoFrameService';
 import { promptAction } from '@kit.ArkUI';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { WidgetDsl, createDefaultWidget, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
@@ -248,15 +248,56 @@ export struct CardsTab {
     AppStorage.setOrCreate('pincard_switch_tab', 0);
   }
 
-  private createPhotoFrame(): void {
-    this.showFramePicker = true;
+  /** +相框：先选图片，再弹相框类型，最后创建 */
+  private pendingPhotoUri: string = '';
+
+  private async createPhotoFrame(): Promise<void> {
+    const uri = await pickPhotoUri(this.ctx() as common.UIAbilityContext);
+    if (uri.length > 0) {
+      this.pendingPhotoUri = uri;
+      this.showFramePicker = true;
+    }
   }
 
   private async pickFrameAndPhoto(frame: string): Promise<void> {
     this.showFramePicker = false;
-    const id = await pickPhotoAndCreateFrame(this.ctx() as common.UIAbilityContext, frame);
+    const id = await createFrameWithPhoto(this.ctx() as common.UIAbilityContext, this.pendingPhotoUri, frame);
+    this.pendingPhotoUri = '';
     if (id.length > 0) {
       await this.reload();
+    }
+  }
+
+  /** 相框编辑：调整图片缩放 */
+  private async updateImageZoom(zoom: number): Promise<void> {
+    if (this.selected === null) { return; }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const w = this.selected;
+    w.data.imageZoom = zoom;
+    await repo.saveWidget(w);
+    this.selected = w;
+  }
+
+  /** 相框编辑：切换裁剪模式 */
+  private async updateImageFit(fit: string): Promise<void> {
+    if (this.selected === null) { return; }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const w = this.selected;
+    w.data.imageFit = fit;
+    await repo.saveWidget(w);
+    this.selected = w;
+  }
+
+  /** 相框编辑：重新选图 */
+  private async repickPhoto(): Promise<void> {
+    if (this.selected === null) { return; }
+    const uri = await pickPhotoUri(this.ctx() as common.UIAbilityContext);
+    if (uri.length > 0) {
+      const repo = WidgetRepository.getInstance(this.ctx());
+      const w = this.selected;
+      w.data.photoUri = uri;
+      await repo.saveWidget(w);
+      this.selected = w;
     }
   }
 
@@ -521,6 +562,47 @@ export struct CardsTab {
 
         Column() {
           Column() {
+            if (this.showEditPopup && this.selected !== null && this.selected.template === 'photo_frame') {
+              // 相框卡专属：图片缩放 / 裁剪模式 / 换样式 / 重新选图
+              Text('图片调整').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
+                .width('100%').padding({ bottom: 8 })
+              // 缩放滑杆
+              Row({ space: 10 }) {
+                Text('缩放').fontSize(12).fontColor(PinTokens.textSecondary)
+                Slider({ value: this.selected.data.imageZoom * 100, min: 60, max: 200, step: 10 })
+                  .layoutWeight(1)
+                  .onChange((v: number) => {
+                    this.updateImageZoom(v / 100);
+                  })
+                Text(`${Math.round(this.selected.data.imageZoom * 100)}%`).fontSize(12).fontColor(PinTokens.textSecondary)
+              }
+              .width('100%')
+              // 裁剪模式
+              Row({ space: 12 }) {
+                Text('裁剪').fontSize(12).fontColor(PinTokens.textSecondary)
+                ForEach([['cover', '填满'], ['contain', '完整']], (opt: string[]) => {
+                  Text(opt[1])
+                    .fontSize(12)
+                    .fontColor(this.selected!.data.imageFit === opt[0] ? '#FFFFFF' : PinTokens.textSecondary)
+                    .backgroundColor(this.selected!.data.imageFit === opt[0] ? PinTokens.actionBlue : '#F0F2F7')
+                    .borderRadius(10)
+                    .padding({ left: 12, right: 12, top: 5, bottom: 5 })
+                    .onClick(() => {
+                      this.updateImageFit(opt[0]);
+                    })
+                }, (opt: string[]) => opt[0])
+                Blank()
+                Text('重新选图')
+                  .fontSize(12)
+                  .fontColor(PinTokens.actionBlue)
+                  .onClick(() => {
+                    this.repickPhoto();
+                  })
+              }
+              .width('100%')
+              .margin({ top: 8, bottom: 8 })
+            }
+
             if (this.showEditPopup) {
               Text('快速微调').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
                 .width('100%').padding({ bottom: 8 })

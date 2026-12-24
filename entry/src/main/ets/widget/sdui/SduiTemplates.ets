@@ -1251,11 +1251,13 @@ export struct WidgetSduiRenderer {
   @Prop customSpecJson: string = '';
   @Prop photoUri: string = '';
   @Prop photoFrame: string = 'polaroid';
+  @Prop imageZoom: number = 1.0;
+  @Prop imageFit: string = 'cover';
 
   build() {
     Column() {
       if (this.template === 'photo_frame') {
-        PhotoFrameCard({ title: this.title, photoUri: this.photoUri, photoFrame: this.photoFrame, subtitle: this.subtitle, motionType: this.motionType })
+        PhotoFrameCard({ title: this.title, photoUri: this.photoUri, photoFrame: this.photoFrame, subtitle: this.subtitle, motionType: this.motionType, imageZoom: this.imageZoom, imageFit: this.imageFit })
       } else if (this.template === 'daily_brief') {
         DailyBriefCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, insight: this.insight, tasksJson: this.tasksJson, weatherIcon: this.weatherIcon, motionType: this.motionType })
       } else if (this.template === 'daily_schedule') {

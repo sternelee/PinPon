@@ -7,7 +7,7 @@ import { ChatMessage, LlmConfig, OpenAiToolClient } from '../../ai/llm/OpenAiToo
 import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
-import { pickPhotoAndCreateFrame } from '../../widget/data/PhotoFrameService';
+import { pickPhotoUri } from '../../widget/data/PhotoFrameService';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetDsl , createDefaultWidget } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
@@ -692,10 +692,16 @@ export struct ChatTab {
     return tail.replace(/\n+/g, ' ').trim();
   }
 
-  /** +号按钮：跳转到 Widgets 打开相框样式选择器（选样式→选图→创建） */
-  private pickPhotoForFrame(): void {
-    AppStorage.setOrCreate('pincard_open_frame_picker', true);
-    AppStorage.setOrCreate('pincard_switch_tab', 1);
+  /** +号按钮：选素材图片发给 AI（作为对话素材，让 AI 基于图片创作，与相框无关） */
+  @State attachedImageUri: string = '';
+
+  private async pickPhotoForFrame(): Promise<void> {
+    const uri = await pickPhotoUri(this.ctx() as common.UIAbilityContext);
+    if (uri.length > 0) {
+      this.attachedImageUri = uri;
+      this.inputDraft = '看看这张图片，';
+      // 聚焦输入框让用户继续描述想让 AI 做什么
+    }
   }
 
   private thinkingLabel(): string {

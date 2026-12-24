@@ -12,6 +12,8 @@ export struct PhotoFrameCard {
   @Prop photoFrame: string = 'polaroid';   // polaroid/poster/desk_calendar
   @Prop subtitle: string = '';             // 照片配文（如「周末的猫」）
   @Prop motionType: string = 'auto';
+  @Prop imageZoom: number = 1.0;        // 图片缩放（编辑调整）
+  @Prop imageFit: string = 'cover';     // 裁剪模式：cover(裁剪填满)/contain(完整显示)
   @State tiltAngle: number = -2;
 
   aboutToAppear(): void {
@@ -59,7 +61,8 @@ export struct PhotoFrameCard {
           Image(this.photoUri)
             .width('100%')
             .aspectRatio(1.0)
-            .objectFit(ImageFit.Cover)
+            .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
+            .scale({ x: this.imageZoom, y: this.imageZoom })
             .borderRadius(4)
         } else {
           Column({ space: 6 }) {
@@ -114,7 +117,8 @@ export struct PhotoFrameCard {
           Image(this.photoUri)
             .width('100%')
             .aspectRatio(1.1)
-            .objectFit(ImageFit.Cover)
+            .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
+            .scale({ x: this.imageZoom, y: this.imageZoom })
             .borderRadius(8)
         } else {
           Column({ space: 6 }) {
@@ -188,7 +192,8 @@ export struct PhotoFrameCard {
           Image(this.photoUri)
             .width('100%')
             .aspectRatio(1.3)
-            .objectFit(ImageFit.Cover)
+            .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
+            .scale({ x: this.imageZoom, y: this.imageZoom })
         } else {
           Column({ space: 4 }) {
             StickerGlyph({ stickerKey: 'spark', dim: 32 })
