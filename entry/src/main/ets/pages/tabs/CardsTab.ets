@@ -49,8 +49,8 @@ export struct CardsTab {
   /** 新模板演示卡（awe0_io 风格）：不存在时插入，方便直接看到新模板效果 */
   private async ensureTemplateDemos(): Promise<void> {
     const repo = WidgetRepository.getInstance(this.ctx());
-    const demoIds: string[] = ['demo_umbrella', 'demo_queue'];
-    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number'];
+    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train'];
+    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'];
     for (let i = 0; i < demoIds.length; i++) {
       const existing = await repo.getWidget(demoIds[i]);
       if (existing === null) {

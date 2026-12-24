@@ -545,6 +545,7 @@ export struct UmbrellaWeatherCard {
     .height('100%')
     .padding(14)
     .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]] })
   }
 }
 
@@ -629,6 +630,266 @@ export struct QueueNumberCard {
     .height('100%')
     .padding(14)
     .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#F2704A', 0.0], ['#E14E2A', 1.0]] })
+  }
+}
+
+
+/** 泡澡水温卡：42° 大数字 + 小黄鸭 + 水波 + 状态 */
+@Component
+export struct BathTempCard {
+  @Prop title: string = '泡澡';
+  @Prop current: number = 42;
+  @Prop subtitle: string = '水放好了，去泡吧';
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#2B4A5C')
+        Blank()
+        Text('21:15').fontSize(11).fontColor('#6A8A9C')
+      }.width('100%')
+
+      Row({ space: 10 }) {
+        Text(`${this.current}°`)
+          .fontSize(44)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1E3A4C')
+          .layoutWeight(1)
+        StickerGlyph({ stickerKey: 'duck', dim: 56 })
+      }
+      .width('100%')
+      .margin({ top: 10 })
+
+      // 水波（两层半圆波）
+      Column() {
+        Row().width('100%').height(10)
+          .linearGradient({ angle: 90, colors: [['#7FC4E8', 0.0], ['#A8DCF5', 1.0]] })
+          .borderRadius({ topLeft: 20, topRight: 20 })
+        Text(this.subtitle)
+          .fontSize(12)
+          .fontColor('#FFFFFF')
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .padding({ top: 4, bottom: 8 })
+          .backgroundColor('#6FB8DF')
+      }
+      .width('100%')
+      .margin({ top: 8 })
+      .borderRadius(12)
+      .clip(true)
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#E4F4FD', 0.0], ['#F0FAFF', 1.0]] })
+  }
+}
+
+/** 便利店账单卡：购物清单 + 合计 + 底部商品插画 */
+@Component
+export struct StoreReceiptCard {
+  @Prop title: string = '便利店';
+  @Prop current: number = 506;    // 合计金额
+  @Prop subtitle: string = '饭团148 肉包160 布丁198';
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#6B4E12')
+        Blank()
+        Text('18:40').fontSize(11).fontColor('#A08334')
+      }.width('100%')
+
+      // 白色小票
+      Column({ space: 4 }) {
+        ForEach(this.subtitle.split(' '), (item: string) => {
+          Row() {
+            Text(item.replace(/[0-9]/g, ''))
+              .fontSize(12)
+              .fontColor('#4A3A18')
+              .layoutWeight(1)
+            Text(`¥${item.replace(/[^0-9]/g, '')}`)
+              .fontSize(12)
+              .fontColor('#4A3A18')
+          }.width('100%')
+        }, (item: string, i: number) => `${item}_${i}`)
+        Divider().color('#D8C48A').strokeWidth(1).margin({ top: 4, bottom: 2 })
+        Row() {
+          Text('合计').fontSize(13).fontWeight(FontWeight.Bold).fontColor('#3A2E12').layoutWeight(1)
+          Text(`¥${this.current}`).fontSize(16).fontWeight(FontWeight.Bold).fontColor('#3A2E12')
+        }.width('100%')
+      }
+      .width('100%')
+      .padding(12)
+      .backgroundColor('#FFFDF4')
+      .borderRadius(10)
+      .margin({ top: 8 })
+      .shadow({ radius: 6, color: 'rgba(120,90,20,0.18)', offsetX: 0, offsetY: 3 })
+
+      // 底部商品插画
+      Row({ space: 14 }) {
+        StickerGlyph({ stickerKey: 'onigiri', dim: 34 })
+        StickerGlyph({ stickerKey: 'coffee', dim: 34 })
+        StickerGlyph({ stickerKey: 'gift', dim: 34 })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ top: 10 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#FFE9A8', 0.0], ['#FFD94D', 1.0]] })
+  }
+}
+
+/** 洗衣机倒计时卡：滚筒插画 + 倒计时 + 状态 */
+@Component
+export struct LaundryTimerCard {
+  @Prop title: string = '洗衣机';
+  @Prop current: number = 0;      // 剩余分钟
+  @Prop subtitle: string = '洗好了';
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title).fontSize(13).fontWeight(FontWeight.Medium).fontColor('#4A5768')
+        Blank()
+        Text('20:30').fontSize(11).fontColor('#8A93A3')
+      }.width('100%')
+
+      Row({ space: 10 }) {
+        StickerGlyph({ stickerKey: 'washer', dim: 62 })
+        Column({ space: 2 }) {
+          Text(`0:${this.current.toString().padStart(2, '0')}`)
+            .fontSize(30)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#2B3442')
+          Text(this.subtitle)
+            .fontSize(12)
+            .fontColor(this.current === 0 ? '#34A853' : '#7A8494')
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 12 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]] })
+  }
+}
+
+/** 小夜灯开关卡：台灯插画 + 开关 toggle */
+@Component
+export struct NightLightCard {
+  @Prop title: string = '小夜灯';
+  @Prop subtitle: string = '晚安';
+  @State lightOn: boolean = false;
+
+  build() {
+    Column({ space: 0 }) {
+      Row() {
+        Text(this.title)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.lightOn ? '#6B4E12' : '#8A8578')
+        Blank()
+        Text('23:30').fontSize(11).fontColor('#A09A88')
+      }.width('100%')
+
+      Row({ space: 10 }) {
+        StickerGlyph({ stickerKey: 'lamp', dim: 64 })
+          .opacity(this.lightOn ? 1.0 : 0.45)
+        Column({ space: 6 }) {
+          Text(this.lightOn ? '晚安' : this.subtitle === '晚安' ? '早安' : this.subtitle)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.lightOn ? '#6B4E12' : '#6E6A5E')
+          // 开关
+          Row() {
+            Blank()
+            Row()
+              .width(16)
+              .height(16)
+              .borderRadius(8)
+              .backgroundColor('#FFFFFF')
+              .shadow({ radius: 3, color: 'rgba(0,0,0,0.2)', offsetX: 0, offsetY: 1 })
+              .margin({ left: this.lightOn ? 16 : 2 })
+              .animation({ duration: 200, curve: Curve.EaseOut })
+          }
+          .width(40)
+          .height(22)
+          .borderRadius(11)
+          .backgroundColor(this.lightOn ? '#F2B84B' : '#D8D2C4')
+          .onClick(() => {
+            this.lightOn = !this.lightOn;
+          })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 14 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#F5F1E6', 0.0], ['#EFE9DA', 1.0]] })
+  }
+}
+
+/** 电车到站卡：LED 字幕 + 电车插画 + 站台号 */
+@Component
+export struct TrainArrivalCard {
+  @Prop title: string = '电车到站';
+  @Prop current: number = 2;        // 站台号
+  @Prop subtitle: string = '已到站 请上车';
+
+  build() {
+    Column({ space: 0 }) {
+      // LED 字幕屏
+      Row() {
+        Text(this.subtitle)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#7CFC9A')
+          .maxLines(1)
+      }
+      .width('100%')
+      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+      .backgroundColor('#12202E')
+      .borderRadius(8)
+      .justifyContent(FlexAlign.Center)
+
+      Row() {
+        Text('08:02').fontSize(11).fontColor('#CFE6FF')
+        Blank()
+        Text(`${this.current} 号站台`).fontSize(11).fontColor('#CFE6FF')
+      }
+      .width('100%')
+      .margin({ top: 6 })
+
+      // 电车插画
+      Row() {
+        StickerGlyph({ stickerKey: 'train', dim: 96 })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ top: 8 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#3A9BE8', 0.0], ['#6FB8F0', 1.0]] })
   }
 }
 
@@ -695,6 +956,16 @@ export struct WidgetSduiRenderer {
           subtitle: this.subtitle,
           accentColor: this.accentColor
         })
+      } else if (this.template === 'bath_temp') {
+        BathTempCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+      } else if (this.template === 'store_receipt') {
+        StoreReceiptCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+      } else if (this.template === 'laundry_timer') {
+        LaundryTimerCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+      } else if (this.template === 'night_light') {
+        NightLightCard({ title: this.title, subtitle: this.subtitle })
+      } else if (this.template === 'train_arrival') {
+        TrainArrivalCard({ title: this.title, current: this.current, subtitle: this.subtitle })
       } else if (this.template === 'ring_counter') {
         RingCounterCard({
           title: this.title,

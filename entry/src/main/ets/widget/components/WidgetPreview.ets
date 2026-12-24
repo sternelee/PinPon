@@ -3,7 +3,7 @@ import { gradientForPreset, isDarkPreset } from '../../design/PinTokens';
 import { CatPortrait } from '../../design/CatPortrait';
 import { formatRemainText } from '../../pet/CatReminderService';
 import { JournalStickerCard, StickerGlyph } from '../sdui/JournalStickerCard';
-import { stickerForWidget, UmbrellaWeatherCard, QueueNumberCard } from '../sdui/SduiTemplates';
+import { stickerForWidget, WidgetSduiRenderer } from '../sdui/SduiTemplates';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
@@ -41,6 +41,32 @@ export struct WidgetPreview {
     } catch (e) {
       // 忽略落库异常，预览状态已即时更新
     }
+  }
+
+  /** awe0_io 场景模板背景渐变 */
+  private sceneGradient(template: string): Array<[string, number]> {
+    if (template === 'queue_number') {
+      return [['#F2704A', 0.0], ['#E14E2A', 1.0]];
+    }
+    if (template === 'umbrella_weather') {
+      return [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]];
+    }
+    if (template === 'bath_temp') {
+      return [['#E4F4FD', 0.0], ['#F0FAFF', 1.0]];
+    }
+    if (template === 'store_receipt') {
+      return [['#FFE9A8', 0.0], ['#FFD94D', 1.0]];
+    }
+    if (template === 'laundry_timer') {
+      return [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]];
+    }
+    if (template === 'night_light') {
+      return [['#F5F1E6', 0.0], ['#EFE9DA', 1.0]];
+    }
+    if (template === 'train_arrival') {
+      return [['#3A9BE8', 0.0], ['#6FB8F0', 1.0]];
+    }
+    return [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]];
   }
 
   private fg(): string {
@@ -84,35 +110,22 @@ export struct WidgetPreview {
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
-    } else if (this.dsl !== null && this.dsl!.template === 'umbrella_weather') {
-      // 出门前天气卡预览
+    } else if (this.dsl !== null && ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'].indexOf(this.dsl!.template) >= 0) {
+      // awe0_io 场景模板预览（复用 WidgetSduiRenderer，按模板选背景渐变）
       Column() {
-        UmbrellaWeatherCard({
+        WidgetSduiRenderer({
+          template: this.dsl!.template,
+          widgetId: this.dsl!.widgetId,
+          botId: this.dsl!.botId,
           title: this.dsl!.title,
+          preset: this.dsl!.theme.preset,
+          accentColor: this.dsl!.theme.accentColor,
           current: this.dsl!.data.current,
-          weatherTitle: this.dsl!.data.weatherTitle,
-          weatherIcon: this.dsl!.data.weatherIcon,
+          target: this.dsl!.data.target,
+          unit: this.dsl!.data.unit,
           subtitle: this.dsl!.data.subtitle,
-          accentColor: this.dsl!.theme.accentColor
-        })
-      }
-      .width('100%')
-      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
-      .clip(true)
-      .borderRadius(this.compact ? 24 : 30)
-      .linearGradient({
-        angle: 180,
-        colors: [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]]
-      })
-      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
-    } else if (this.dsl !== null && this.dsl!.template === 'queue_number') {
-      // 拉面叫号卡预览
-      Column() {
-        QueueNumberCard({
-          title: this.dsl!.title,
-          current: this.dsl!.data.current,
-          subtitle: this.dsl!.data.subtitle.length > 0 ? this.dsl!.data.subtitle : '排队中',
-          accentColor: this.dsl!.theme.accentColor
+          weatherTitle: this.dsl!.data.weatherTitle,
+          weatherIcon: this.dsl!.data.weatherIcon
         })
       }
       .width('100%')
@@ -121,7 +134,19 @@ export struct WidgetPreview {
       .borderRadius(this.compact ? 24 : 30)
       .linearGradient({
         angle: 160,
-        colors: [['#F2704A', 0.0], ['#E14E2A', 1.0]]
+        colors: this.dsl!.template === 'queue_number'
+          ? [['#F2704A', 0.0], ['#E14E2A', 1.0]]
+          : this.dsl!.template === 'umbrella_weather'
+          ? [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]]
+          : this.dsl!.template === 'bath_temp'
+          ? [['#E4F4FD', 0.0], ['#F0FAFF', 1.0]]
+          : this.dsl!.template === 'store_receipt'
+          ? [['#FFE9A8', 0.0], ['#FFD94D', 1.0]]
+          : this.dsl!.template === 'night_light'
+          ? [['#F5F1E6', 0.0], ['#EFE9DA', 1.0]]
+          : this.dsl!.template === 'train_arrival'
+          ? [['#3A9BE8', 0.0], ['#6FB8F0', 1.0]]
+          : [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]]
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
     } else if (this.dsl !== null) {

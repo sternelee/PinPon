@@ -85,7 +85,8 @@ export const STICKER_NAMES: string[] = [
   'cart', 'water', 'task', 'dot',
   // PinCat 扩展品类（pi-bunny 中原本降级 emoji 的也画成同款矢量贴纸）
   'cat', 'fish', 'bowl', 'paw', 'rain', 'cloud', 'moon', 'spark',
-  'flower', 'flame', 'leaf', 'clock', 'sleep', 'umbrella'
+  'flower', 'flame', 'leaf', 'clock', 'sleep', 'umbrella',
+  'train', 'duck', 'washer', 'lamp', 'onigiri'
 ];
 
 export function isStickerKey(name: string): boolean {
@@ -986,6 +987,168 @@ function drawKey(cx: Cx, key: string): void {
         cx.moveTo(16.8, 16.4);
         cx.lineTo(15.6, 20.2);
       }, '#3B9BFF', 1.9);
+      break;
+
+
+    case 'train':
+      // 车身（奶油色 + 红腰带）
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(3, 7);
+        cx.quadraticCurveTo(3, 5.2, 5, 5.2);
+        cx.lineTo(19, 5.2);
+        cx.quadraticCurveTo(21, 5.2, 21, 7);
+        cx.lineTo(21, 15.5);
+        cx.quadraticCurveTo(21, 17, 19.5, 17);
+        cx.lineTo(4.5, 17);
+        cx.quadraticCurveTo(3, 17, 3, 15.5);
+        cx.closePath();
+      }, '#F6F1E7', '#8C7A5B', 1.5);
+      // 红腰带
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(3.2, 12.2, 17.6, 2.4);
+        cx.closePath();
+      }, '#E85D4A', '#B23A2C', 0.8);
+      // 车窗
+      for (let i = 0; i < 4; i++) {
+        sketch(cx, () => {
+          cx.beginPath();
+          cx.rect(4.6 + i * 4.0, 6.8, 3.0, 4.0);
+          cx.closePath();
+        }, '#3A4A5C', '#22303E', 0.8);
+      }
+      // 车轮
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(7, 17.6, 1.7, 1.7, 0, 0, Math.PI * 2); cx.closePath(); }, '#5B6472', '#333B47', 1.1);
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(17, 17.6, 1.7, 1.7, 0, 0, Math.PI * 2); cx.closePath(); }, '#5B6472', '#333B47', 1.1);
+      break;
+
+    case 'duck':
+      // 身体
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(11.5, 14.2, 7.2, 5.6, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#FFD94D', '#D9A812', 1.6);
+      // 头
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(14.6, 8.2, 4.4, 4.2, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#FFE066', '#D9A812', 1.6);
+      // 嘴
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(18.4, 8.0);
+        cx.quadraticCurveTo(21.8, 8.6, 21.2, 10.0);
+        cx.quadraticCurveTo(19.4, 10.8, 18.0, 9.8);
+        cx.closePath();
+      }, '#FF9F43', '#D9741A', 1.2);
+      // 眼睛
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(14.6, 7.4, 0.85, 1.05, 0, 0, Math.PI * 2); cx.closePath(); }, '#2B3442', '#2B3442', 0.5);
+      // 尾巴翘起
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(4.6, 13.2);
+        cx.quadraticCurveTo(2.4, 10.6, 4.4, 9.6);
+        cx.quadraticCurveTo(5.6, 11.4, 6.6, 12.0);
+        cx.closePath();
+      }, '#FFD94D', '#D9A812', 1.3);
+      break;
+
+    case 'washer':
+      // 机身
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(4.2, 3.6, 15.6, 16.8);
+        cx.closePath();
+      }, '#F2F5F8', '#8A96A5', 1.6);
+      // 控制面板
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(4.2, 3.6, 15.6, 3.4);
+        cx.closePath();
+      }, '#DDE5EC', '#8A96A5', 1.1);
+      // 滚筒外圈
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(12, 13.6, 5.4, 5.4, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#C9D6E2', '#6E7F92', 1.6);
+      // 滚筒内衣物（彩色扇形）
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 13.6);
+        cx.arc(12, 13.6, 3.6, -0.4, 1.8);
+        cx.closePath();
+      }, '#7FB3E8', '#4A7FB5', 0.9);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 13.6);
+        cx.arc(12, 13.6, 3.6, 1.8, 3.6);
+        cx.closePath();
+      }, '#F2A2C0', '#C25E85', 0.9);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 13.6);
+        cx.arc(12, 13.6, 3.6, 3.6, 5.6);
+        cx.closePath();
+      }, '#9BD6A8', '#5C9A6C', 0.9);
+      // 面板按钮
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(7.2, 5.3, 0.8, 0.8, 0, 0, Math.PI * 2); cx.closePath(); }, '#5B8DEF', '#3A63B0', 0.7);
+      sketch(cx, () => { cx.beginPath(); cx.rect(12.4, 4.7, 5.4, 1.2); cx.closePath(); }, '#8A96A5', '#8A96A5', 0.5);
+      break;
+
+    case 'lamp':
+      // 灯罩
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(7.2, 10.4);
+        cx.lineTo(9.4, 4.2);
+        cx.lineTo(14.6, 4.2);
+        cx.lineTo(16.8, 10.4);
+        cx.closePath();
+      }, '#FFE3A3', '#D9A812', 1.6);
+      // 灯杆
+      stroke(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 10.4);
+        cx.lineTo(12, 17.6);
+      }, '#8A96A5', 1.9);
+      // 底座
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(12, 18.6, 5.2, 1.6, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#C9D6E2', '#6E7F92', 1.4);
+      // 灯光
+      sketch(cx, () => sparklePath(cx, 19.0, 5.0, 2.0), '#FFF2B2', '#D9A812', 1.0);
+      sketch(cx, () => sparklePath(cx, 4.8, 6.4, 1.6), '#FFF2B2', '#D9A812', 1.0);
+      break;
+
+    case 'onigiri':
+      // 饭团（三角）
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 4.0);
+        cx.quadraticCurveTo(12.8, 4.0, 13.4, 5.0);
+        cx.lineTo(20.0, 16.6);
+        cx.quadraticCurveTo(20.8, 18.4, 18.8, 18.4);
+        cx.lineTo(5.2, 18.4);
+        cx.quadraticCurveTo(3.2, 18.4, 4.0, 16.6);
+        cx.lineTo(10.6, 5.0);
+        cx.quadraticCurveTo(11.2, 4.0, 12, 4.0);
+        cx.closePath();
+      }, '#FBF7EF', '#B9A98C', 1.6);
+      // 海苔
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(8.6, 12.6);
+        cx.lineTo(15.4, 12.6);
+        cx.lineTo(16.6, 18.4);
+        cx.lineTo(7.4, 18.4);
+        cx.closePath();
+      }, '#3E5C4B', '#263D31', 1.2);
       break;
 
     case 'umbrella':

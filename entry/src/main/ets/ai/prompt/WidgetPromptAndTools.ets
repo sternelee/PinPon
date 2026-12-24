@@ -76,6 +76,13 @@ ${summary}
    - data.current 填当前号码（整数），data.subtitle 填状态（如「排队中」「叫到我了，去端面」「前方还有 N 桌」）。
    - 卡片展示翻牌大数字 + 「我的号」奶黄便签 + 状态文案，橙红渐变底。
 
+5.7 更多 awe0_io 场景卡：
+   - 泡澡/洗澡/水温 → template="bath_temp"，data.current 填水温（如 42），data.subtitle 填状态（如「水放好了，去泡吧」）。
+   - 便利店/购物小票/账单 → template="store_receipt"，data.current 填合计金额（如 506），data.subtitle 填「商品名价格」空格分隔（如「饭团148 肉包160 布丁198」）。
+   - 洗衣机/洗衣服/倒计时 → template="laundry_timer"，data.current 填剩余分钟（0 表示洗好了），data.subtitle 填状态（如「洗好了」「还在转」）。
+   - 小夜灯/台灯/睡觉灯 → template="night_light"，data.subtitle 填「晚安」或「早安」。
+   - 电车/地铁/到站/站台 → template="train_arrival"，data.current 填站台号（如 2），data.subtitle 填 LED 字幕（如「已到站 请上车」「请注意 关车门」）。
+
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
      bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
@@ -114,7 +121,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
@@ -143,7 +150,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "widget_id": { "type": "string" },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },

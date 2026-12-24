@@ -3,7 +3,7 @@
  * 端侧所有卡片数据落库、上屏渲染前都必须先经过 normalizeWidgetDsl 兜底校验。
  */
 
-export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number';
+export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number' | 'bath_temp' | 'store_receipt' | 'laundry_timer' | 'night_light' | 'train_arrival';
 export type WidgetSize = '2x2' | '2x4';
 export type ThemePreset =
   'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white' | 'sunset_paper';
@@ -49,7 +49,7 @@ export interface WidgetDsl {
   action: WidgetActionSpec;
 }
 
-const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number'];
+const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'];
 const SIZES: string[] = ['2x2', '2x4'];
 const PRESETS: string[] = [
   'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'
@@ -282,15 +282,34 @@ function normalizePreset(raw: string): ThemePreset {
   return 'plum_glass';
 }
 
+function defaultCurrentFor(template: WidgetTemplate): number {
+  if (template === 'umbrella_weather') { return 80; }
+  if (template === 'queue_number') { return 42; }
+  if (template === 'bath_temp') { return 42; }
+  if (template === 'store_receipt') { return 506; }
+  if (template === 'train_arrival') { return 2; }
+  return 4;
+}
+
+function defaultSubtitleFor(template: WidgetTemplate): string {
+  if (template === 'queue_number') { return '排队中'; }
+  if (template === 'bath_temp') { return '水放好了，去泡吧'; }
+  if (template === 'store_receipt') { return '饭团148 肉包160 布丁198'; }
+  if (template === 'laundry_timer') { return '洗好了'; }
+  if (template === 'train_arrival') { return '已到站 请上车'; }
+  return '点一下，记一笔';
+}
+
 export function createDefaultWidget(widgetId: string, template: WidgetTemplate = 'ring_counter', sizeOverride?: string): WidgetDsl {
   const isJournal = template === 'journal_sticker';
   const isWide = template === 'trend_bars' || template === 'brief_insight' || (isJournal && sizeOverride !== '2x2');
-  const defaultTitle = template === 'ring_counter' ? '喝水打卡'
-    : (template === 'quick_metric' ? '今日打卡'
-    : (template === 'journal_sticker' ? '今日手帐'
-    : (template === 'umbrella_weather' ? '出门前'
-    : (template === 'queue_number' ? '拉面叫号'
-    : (template === 'trend_bars' ? '阅读趋势' : '今日简报')))));
+  const titleMap: Record<string, string> = {
+    'ring_counter': '喝水打卡', 'quick_metric': '今日打卡', 'journal_sticker': '今日手帐',
+    'umbrella_weather': '出门前', 'queue_number': '拉面叫号', 'bath_temp': '泡澡',
+    'store_receipt': '便利店', 'laundry_timer': '洗衣机', 'night_light': '小夜灯',
+    'train_arrival': '电车到站', 'trend_bars': '阅读趋势', 'brief_insight': '今日简报'
+  };
+  const defaultTitle = titleMap[template] || '今日简报';
   const defaultUnit = template === 'ring_counter' ? '杯'
     : (template === 'trend_bars' ? '页' : (template === 'brief_insight' ? '条' : '次'));
   return {
@@ -305,11 +324,11 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
     },
     data: {
       source: 'manual',
-      current: template === 'umbrella_weather' ? 80 : (template === 'queue_number' ? 42 : 4),
+      current: defaultCurrentFor(template),
       target: 8,
       unit: defaultUnit,
       resetCycle: 'daily',
-      subtitle: template === 'queue_number' ? '排队中' : '点一下，记一笔',
+      subtitle: defaultSubtitleFor(template),
       insight: '下午多喝水，状态会更好。',
       trendValues: [2, 4, 3, 6, 5, 7, 4],
       feedTimes: [],
