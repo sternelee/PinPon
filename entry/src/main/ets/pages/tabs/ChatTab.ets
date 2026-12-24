@@ -692,13 +692,10 @@ export struct ChatTab {
     return tail.replace(/\n+/g, ' ').trim();
   }
 
-  /** +号按钮：调系统相册选图片做相框卡，完成后跳转到 Widgets 查看 */
-  private async pickPhotoForFrame(): Promise<void> {
-    const id = await pickPhotoAndCreateFrame(this.ctx() as common.UIAbilityContext, 'polaroid');
-    if (id.length > 0) {
-      // 选图成功，跳转到 Widgets 页查看新相框卡
-      AppStorage.setOrCreate('pincard_switch_tab', 1);
-    }
+  /** +号按钮：跳转到 Widgets 打开相框样式选择器（选样式→选图→创建） */
+  private pickPhotoForFrame(): void {
+    AppStorage.setOrCreate('pincard_open_frame_picker', true);
+    AppStorage.setOrCreate('pincard_switch_tab', 1);
   }
 
   private thinkingLabel(): string {
