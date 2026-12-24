@@ -88,6 +88,27 @@ ${summary}
    - 可通过 data.motion_type 指定：auto(默认自动)/none(关闭动效)/slide_loop(平移)/rotate_loop(旋转)/float_loop(浮动)/pulse_loop(脉冲)/blink_loop(闪烁)/flip_loop(翻牌)。
    - 用户说「不要动效」「静态卡片」时设 none；「让电车跑起来」「数字翻牌」等要求动效时设 auto 或对应类型。
 
+5.9 自由布局卡片（custom_card，组件树 DSL）：
+   - 当预置模板都不满足需求、或用户明确要求「自定义布局/自由组合/左边xx右边xx」时，使用 template="custom_card"。
+   - 通过 data.custom_spec 传组件树 JSON 字符串（CustomCardSpec）：
+     {"title":"标题","bg":["#顶色","#底色"],"children":[节点...]}
+   - 节点类型：column(竖排)/row(横排)/text(文字)/sticker(贴纸)/spacer(弹性空白)/divider(分割线)/button(按钮)。
+     容器节点：children 数组、gap 间距、bg 背景色、radius 圆角、pad 内边距、w("full"或数值)、align(start/center/end)。
+     文本节点：text 内容、size 字号、weight(normal/medium/bold)、color 颜色。
+     贴纸节点：sticker 填已有贴纸 key（sun/duck/train/umbrella/washer/lamp/onigiri/cat/coffee/book/heart/star 等 39 款）、dim 尺寸。
+     按钮节点：text 文案、bg 底色、action 填 "increment"（点击打卡 +1）。
+   - 任意节点可加 motion 动效：slide_loop(平移)/rotate_loop(旋转)/float_loop(浮动)/pulse_loop(脉冲)/blink_loop(闪烁)。
+   - 示例（左边电车右边倒计时）：{"title":"通勤","bg":["#3A9BE8","#6FB8F0"],"children":[{"type":"row","gap":10,"children":[{"type":"sticker","sticker":"train","dim":64,"motion":"slide_loop"},{"type":"column","children":[{"type":"text","text":"2 站后到达","size":16,"weight":"bold","color":"#FFFFFF"},{"type":"text","text":"08:02 发车","size":12,"color":"#CFE6FF"}]}]}]}
+
+5.10 AI 生成贴纸（sticker_spec，矢量绘制指令集）：
+   - 当已有 39 款贴纸都不满足、用户描述了新形象（如「戴围巾的猫」「拿咖啡的小熊」）时，可通过 data.sticker_spec 生成全新贴纸。
+   - sticker_spec 是矢量绘制指令 JSON 字符串（StickerSpec）：{"key":"唯一英文key","paths":[{"fill":"#填充色","stroke":"#描边色","lw":1.6,"ops":[指令...]}]}
+   - 在 24×24 坐标系内绘制，指令（首元素为指令码数字）：
+     [1,x,y]=moveTo  [2,x,y]=lineTo  [3,cx,cy,x,y]=二次贝塞尔  [4,c1x,c1y,c2x,c2y,x,y]=三次贝塞尔
+     [5,x,y,rx,ry,start,end]=椭圆/圆（弧度，整圆 start=0 end=6.2832）  [6,x,y,w,h]=矩形  [7]=闭合路径
+   - 示例（圆脸+围巾）：{"key":"scarf_cat","paths":[{"fill":"#F5A623","stroke":"#C47F0E","lw":1.6,"ops":[[5,12,11,8,8,0,6.2832],[7]]},{"fill":"#E8613A","stroke":"#B23A2C","lw":1.2,"ops":[[6,5,14,14,4],[7]]}]}
+   - 风格要求：简洁色块、圆润轮廓、与现有手绘贴纸一致（填充+描边，避免过多细节）。
+
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
      bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
@@ -126,7 +147,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
@@ -138,6 +159,8 @@ export function buildToolsJson(): string {
           "weather_title": { "type": "string", "description": "天气词，如「小雨」「晴天」（umbrella_weather 用）" },
           "weather_icon": { "type": "string", "description": "天气贴纸 key：sun/rain/cloud" },
           "motion_type": { "type": "string", "enum": ["auto", "none", "slide_loop", "rotate_loop", "float_loop", "pulse_loop", "blink_loop", "flip_loop"] },
+          "custom_spec": { "type": "string", "description": "custom_card 的组件树 JSON 字符串（CustomCardSpec）" },
+          "sticker_spec": { "type": "string", "description": "AI 生成贴纸的矢量绘制指令 JSON 字符串（StickerSpec）" },
           "unit": { "type": "string" },
           "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
           "step": { "type": "number" },
@@ -160,7 +183,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "widget_id": { "type": "string" },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
@@ -171,6 +194,8 @@ export function buildToolsJson(): string {
           "weather_title": { "type": "string", "description": "天气词，如「小雨」「晴天」（umbrella_weather 用）" },
           "weather_icon": { "type": "string", "description": "天气贴纸 key：sun/rain/cloud" },
           "motion_type": { "type": "string", "enum": ["auto", "none", "slide_loop", "rotate_loop", "float_loop", "pulse_loop", "blink_loop", "flip_loop"] },
+          "custom_spec": { "type": "string", "description": "custom_card 的组件树 JSON 字符串（CustomCardSpec）" },
+          "sticker_spec": { "type": "string", "description": "AI 生成贴纸的矢量绘制指令 JSON 字符串（StickerSpec）" },
           "unit": { "type": "string" },
           "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
           "step": { "type": "number" }

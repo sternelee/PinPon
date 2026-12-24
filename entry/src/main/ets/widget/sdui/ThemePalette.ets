@@ -131,6 +131,8 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     'nextTriggerAt': dsl.data.nextTriggerAt,
     'nextTriggerText': dsl.data.nextTriggerAt > 0 ? formatRemainText(dsl.data.nextTriggerAt - Date.now()) : '',
     'tasksJson': dsl.data.tasksJson,
+    'customSpecJson': dsl.data.customSpecJson,
+    'stickerSpecJson': dsl.data.stickerSpecJson,
     'motionType': dsl.data.motionType,
     'weatherTitle': dsl.data.weatherTitle,
     'weatherIcon': dsl.data.weatherIcon,

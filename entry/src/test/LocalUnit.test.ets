@@ -6,6 +6,8 @@ import { MockAgentEngine } from '../main/ets/mock/MockAgentEngine';
 import { computeNextFeedAt, formatRemainText } from '../main/ets/pet/CatReminderService';
 import { parseStickerTokens } from '../main/ets/design/RichStickerText';
 import { resolveStickerKey } from '../main/ets/design/StickerArt';
+import { normalizeStickerSpec } from '../main/ets/design/AiStickerArt';
+import { normalizeCustomCard } from '../main/ets/widget/sdui/CustomCardDsl';
 
 export default function localUnitTest() {
   describe('PinCardDslAndLlmUnit', () => {
@@ -207,6 +209,71 @@ export default function localUnitTest() {
       expect(planWide.steps[0].argsJson).assertContain('"size":"2x4"');
       const planSmall = MockAgentEngine.buildPlan('做个手帐小卡 2x2', [], []);
       expect(planSmall.steps[0].argsJson).assertContain('"size":"2x2"');
+    });
+
+    it('aiStickerSpec_normalizesValidPathsAndDropsInvalid', 0, () => {
+      // 合法：圆脸 + 围巾
+      const valid = '{"key":"scarf_cat","paths":[{"fill":"#F5A623","stroke":"#C47F0E","lw":1.6,"ops":[[5,12,11,8,8,0,6.2832],[7]]},{"fill":"#E8613A","stroke":"#B23A2C","lw":1.2,"ops":[[6,5,14,14,4],[7]]}]}';
+      const spec = normalizeStickerSpec(valid, 'fallback');
+      expect(spec !== null).assertTrue();
+      if (spec !== null) {
+        expect(spec.key).assertEqual('scarf_cat');
+        expect(spec.paths.length).assertEqual(2);
+        expect(spec.paths[0].ops.length).assertEqual(2);
+      }
+      // 非法：空 paths 返回 null
+      expect(normalizeStickerSpec('{"key":"x","paths":[]}', 'fb')).assertNull();
+      // 非法：JSON 解析失败返回 null
+      expect(normalizeStickerSpec('not json', 'fb')).assertNull();
+      // 非法指令被丢弃，仅保留合法路径
+      const mixed = '{"key":"m","paths":[{"fill":"#FF0000","stroke":"#000000","lw":1,"ops":[[1,12,12],[99,1,2],[2,14,14]]}]}';
+      const m = normalizeStickerSpec(mixed, 'fb');
+      expect(m !== null).assertTrue();
+      if (m !== null) {
+        // [99,...] 非法指令被丢弃，剩 moveTo + lineTo
+        expect(m.paths[0].ops.length).assertEqual(2);
+      }
+      // 坐标超界被 clamp
+      const clamped = '{"key":"c","paths":[{"fill":"#FF0000","stroke":"#000000","lw":1,"ops":[[1,999,-999]]}]}';
+      const c = normalizeStickerSpec(clamped, 'fb');
+      expect(c !== null).assertTrue();
+      if (c !== null) {
+        expect(c.paths[0].ops[0][1]).assertEqual(32);
+        expect(c.paths[0].ops[0][2]).assertEqual(-32);
+      }
+    });
+
+    it('customCardDsl_normalizesTreeAndEnforcesLimits', 0, () => {
+      const valid = '{"title":"通勤","bg":["#3A9BE8","#6FB8F0"],"children":[{"type":"row","gap":12,"children":[{"type":"sticker","sticker":"train","dim":72,"motion":"slide_loop"},{"type":"text","text":"2 站后到达","size":18,"weight":"bold","color":"#FFFFFF"}]}]}';
+      const spec = normalizeCustomCard(valid);
+      expect(spec !== null).assertTrue();
+      if (spec !== null) {
+        expect(spec.title).assertEqual('通勤');
+        expect(spec.bgTop).assertEqual('#3A9BE8');
+        expect(spec.children.length).assertEqual(1);
+        expect(spec.children[0].type).assertEqual('row');
+        expect(spec.children[0].children.length).assertEqual(2);
+        expect(spec.children[0].children[0].motion).assertEqual('slide_loop');
+      }
+      // 非法节点类型被跳过
+      const badType = '{"title":"x","children":[{"type":"hack","text":"bad"},{"type":"text","text":"ok"}]}';
+      const b = normalizeCustomCard(badType);
+      expect(b !== null).assertTrue();
+      if (b !== null) {
+        expect(b.children.length).assertEqual(1);
+        expect(b.children[0].type).assertEqual('text');
+      }
+      // 空 children 返回 null
+      expect(normalizeCustomCard('{"title":"x","children":[]}')).assertNull();
+      // 非法 motion 回退 none
+      const badMotion = '{"title":"x","children":[{"type":"text","text":"hi","motion":"fly_away"}]}';
+      const bm = normalizeCustomCard(badMotion);
+      expect(bm !== null).assertTrue();
+      if (bm !== null) {
+        expect(bm.children[0].motion).assertEqual('none');
+      }
+      // 非法 JSON 返回 null
+      expect(normalizeCustomCard('broken')).assertNull();
     });
   });
 }

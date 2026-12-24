@@ -83,6 +83,9 @@ function toStorageJson(dsl: WidgetDsl): string {
     } as Record<string, Object>,
     'data': {
       'source': dsl.data.source,
+      'motion_type': dsl.data.motionType,
+      'custom_spec': dsl.data.customSpecJson,
+      'sticker_spec': dsl.data.stickerSpecJson,
       'current': dsl.data.current,
       'target': dsl.data.target,
       'unit': dsl.data.unit,
@@ -567,6 +570,8 @@ export class WidgetRepository {
       },
       data: {
         source: existing.data.source,
+        customSpecJson: existing.data.customSpecJson,
+        stickerSpecJson: existing.data.stickerSpecJson,
         motionType: existing.data.motionType,
         current: existing.data.current,
         target: patch.target !== undefined && patch.target > 0 ? patch.target : existing.data.target,

@@ -4,6 +4,7 @@ import { CatPortrait } from '../../design/CatPortrait';
 import { formatRemainText } from '../../pet/CatReminderService';
 import { JournalStickerCard, StickerGlyph } from '../sdui/JournalStickerCard';
 import { stickerForWidget, WidgetSduiRenderer } from '../sdui/SduiTemplates';
+import { CustomCardRenderer } from '../sdui/CustomCardRenderer';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
@@ -109,6 +110,16 @@ export struct WidgetPreview {
           ? [['#FFFDF8', 0.0], ['#FFF1C8', 0.52], ['#FFD08B', 1.0]]
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+    } else if (this.dsl !== null && this.dsl!.template === 'custom_card') {
+      // 组件树 DSL 自由布局卡预览
+      Column() {
+        CustomCardRenderer({ specJson: this.dsl!.data.customSpecJson, widgetId: this.dsl!.widgetId })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
     } else if (this.dsl !== null && ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'].indexOf(this.dsl!.template) >= 0) {
       // awe0_io 场景模板预览（复用 WidgetSduiRenderer，按模板选背景渐变）

@@ -190,6 +190,8 @@ export class ToolCallExecutor {
         'weather_title': strField(args, 'weather_title', ''),
         'weather_icon': strField(args, 'weather_icon', ''),
         'motion_type': strField(args, 'motion_type', 'auto'),
+        'custom_spec': strField(args, 'custom_spec', ''),
+        'sticker_spec': strField(args, 'sticker_spec', ''),
         'trend_values': [0, 0, 0, 0, 0, 0, 0],
         'feed_times': remindTimes,
         'tasks_json': isJournal ? tasksJson : defaultJournalItemsJson()

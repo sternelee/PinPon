@@ -46,15 +46,28 @@ export struct CardsTab {
     this.ensureTemplateDemos();
   }
 
+  /** 组件树 DSL 演示：通勤卡（电车跑动 + 到站信息 + 带伞按钮） */
+  private demoCustomSpecJson(): string {
+    return '{"title":"通勤","bg":["#3A9BE8","#6FB8F0"],"children":[{"type":"row","gap":12,"children":[{"type":"sticker","sticker":"train","dim":72,"motion":"slide_loop"},{"type":"column","gap":4,"children":[{"type":"text","text":"2 站后到达","size":18,"weight":"bold","color":"#FFFFFF"},{"type":"text","text":"08:02 发车 · 2 号站台","size":12,"color":"#CFE6FF"}]}]},{"type":"spacer"},{"type":"row","gap":8,"children":[{"type":"sticker","sticker":"umbrella","dim":28,"motion":"float_loop"},{"type":"text","text":"今天有雨，记得带伞","size":13,"color":"#FFFFFF"}]},{"type":"row","gap":8,"children":[{"type":"button","text":"已上车","bg":"#1E6FD0","color":"#FFFFFF","action":"increment"},{"type":"button","text":"带伞了","bg":"#34A853","color":"#FFFFFF","action":"increment"}]}]}';
+  }
+
   /** 新模板演示卡（awe0_io 风格）：不存在时插入，方便直接看到新模板效果 */
   private async ensureTemplateDemos(): Promise<void> {
     const repo = WidgetRepository.getInstance(this.ctx());
-    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train'];
-    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'];
+    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train', 'demo_custom'];
+    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card'];
     for (let i = 0; i < demoIds.length; i++) {
       const existing = await repo.getWidget(demoIds[i]);
       if (existing === null) {
-        await repo.saveWidget(createDefaultWidget(demoIds[i], demoTemplates[i]));
+        const dsl = createDefaultWidget(demoIds[i], demoTemplates[i]);
+        if (demoIds[i] === 'demo_custom') {
+          dsl.data.customSpecJson = this.demoCustomSpecJson();
+        }
+        await repo.saveWidget(dsl);
+      } else if (demoIds[i] === 'demo_custom' && existing.data.customSpecJson.length === 0) {
+        // 旧版本 demo_custom 没存上 spec，补齐
+        existing.data.customSpecJson = this.demoCustomSpecJson();
+        await repo.saveWidget(existing);
       }
     }
     this.reload();

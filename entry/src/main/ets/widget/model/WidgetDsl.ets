@@ -3,7 +3,7 @@
  * 端侧所有卡片数据落库、上屏渲染前都必须先经过 normalizeWidgetDsl 兜底校验。
  */
 
-export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number' | 'bath_temp' | 'store_receipt' | 'laundry_timer' | 'night_light' | 'train_arrival';
+export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number' | 'bath_temp' | 'store_receipt' | 'laundry_timer' | 'night_light' | 'train_arrival' | 'custom_card';
 export type WidgetSize = '2x2' | '2x4';
 export type ThemePreset =
   'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white' | 'sunset_paper';
@@ -26,6 +26,8 @@ export interface WidgetDataSpec {
   nextTriggerAt: number;    // 下一次喂食毫秒时间戳
   reminderIds: number[];    // 已注册的系统代理提醒 ID（用于取消/重排）
   tasksJson: string;        // 手帐事项 JSON 数组（journal_sticker 模板使用）
+  customSpecJson: string;   // 组件树 DSL（custom_card 模板的 CustomCardSpec JSON）
+  stickerSpecJson: string;  // AI 贴纸绘制指令集（StickerSpec JSON，配合 stickerSpecKey 使用）
   motionType: string;       // 动效类型：auto/none/slide_loop/rotate_loop/float_loop/pulse_loop/blink_loop/flip_loop
   weatherTitle: string;     // 天气词（如「晴天」）
   weatherIcon: string;      // 天气贴纸 key（如 sun / rain）
@@ -50,7 +52,7 @@ export interface WidgetDsl {
   action: WidgetActionSpec;
 }
 
-const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival'];
+const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card'];
 const SIZES: string[] = ['2x2', '2x4'];
 const PRESETS: string[] = [
   'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'
@@ -308,7 +310,7 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
     'ring_counter': '喝水打卡', 'quick_metric': '今日打卡', 'journal_sticker': '今日手帐',
     'umbrella_weather': '出门前', 'queue_number': '拉面叫号', 'bath_temp': '泡澡',
     'store_receipt': '便利店', 'laundry_timer': '洗衣机', 'night_light': '小夜灯',
-    'train_arrival': '电车到站', 'trend_bars': '阅读趋势', 'brief_insight': '今日简报'
+    'train_arrival': '电车到站', 'trend_bars': '阅读趋势', 'brief_insight': '今日简报', 'custom_card': '自定义卡片'
   };
   const defaultTitle = titleMap[template] || '今日简报';
   const defaultUnit = template === 'ring_counter' ? '杯'
@@ -336,6 +338,8 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
       nextTriggerAt: 0,
       reminderIds: [],
       tasksJson: defaultJournalItemsJson(),
+      customSpecJson: '',
+      stickerSpecJson: '',
       motionType: 'auto',
       weatherTitle: template === 'umbrella_weather' ? '小雨' : '晴天',
       weatherIcon: template === 'umbrella_weather' ? 'rain' : 'sun',
@@ -411,6 +415,8 @@ export function normalizeWidgetDsl(rawJson: string, fallbackWidgetId: string): W
       nextTriggerAt: readNumber(dataRaw, 'next_trigger_at', 0),
       reminderIds: readNumList(dataRaw, 'reminder_ids'),
       tasksJson: readString(dataRaw, 'tasks_json', base.data.tasksJson),
+      customSpecJson: readString(dataRaw, 'custom_spec', base.data.customSpecJson),
+      stickerSpecJson: readString(dataRaw, 'sticker_spec', base.data.stickerSpecJson),
       motionType: readString(dataRaw, 'motion_type', base.data.motionType),
       weatherTitle: readString(dataRaw, 'weather_title', base.data.weatherTitle),
       weatherIcon: readString(dataRaw, 'weather_icon', base.data.weatherIcon),

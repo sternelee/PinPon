@@ -1,6 +1,7 @@
 import { resolveThemePalette, ThemePalette } from './ThemePalette';
 import { CatPortrait } from '../../design/CatPortrait';
 import { JournalStickerCard, StickerGlyph } from './JournalStickerCard';
+import { CustomCardRenderer } from './CustomCardRenderer';
 
 /** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
 export function stickerForWidget(botId: string, title: string, template: string): string {
@@ -1026,10 +1027,13 @@ export struct WidgetSduiRenderer {
   @Prop forceWide: boolean = false;
   @Prop lockedWide: boolean = false;
   @Prop motionType: string = 'auto';
+  @Prop customSpecJson: string = '';
 
   build() {
     Column() {
-      if (this.template === 'journal_sticker') {
+      if (this.template === 'custom_card') {
+        CustomCardRenderer({ specJson: this.customSpecJson, widgetId: this.widgetId })
+      } else if (this.template === 'journal_sticker') {
         JournalStickerCard({
           widgetId: this.widgetId,
           title: this.title,
