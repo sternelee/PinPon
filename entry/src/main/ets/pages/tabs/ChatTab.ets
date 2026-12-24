@@ -168,7 +168,22 @@ export struct ChatTab {
       this.stopCursorTimer();
     } else {
       this.startCursorTimer();
+      this.consumeAiEditRequest();
     }
+  }
+
+  /** 处理来自 Widgets 详情页的「AI 修改」请求：聚焦该卡并预填修改指令 */
+  private consumeAiEditRequest(): void {
+    const targetId = AppStorage.get<string>('pincard_ai_edit_widget') || '';
+    if (targetId.length === 0) {
+      return;
+    }
+    const title = AppStorage.get<string>('pincard_ai_edit_title') || '这张卡片';
+    this.focusedWidgetId = targetId;
+    this.inputDraft = `帮我修改「${title}」：`;
+    // 清除标记，避免重复触发
+    AppStorage.setOrCreate('pincard_ai_edit_widget', '');
+    AppStorage.setOrCreate('pincard_ai_edit_title', '');
   }
 
   // 系统返回链：键盘 -> 卡片 Sheet -> 设置面板 -> 对话页 Dock -> 返回人格大厅

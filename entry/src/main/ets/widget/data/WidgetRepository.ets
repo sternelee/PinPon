@@ -341,6 +341,24 @@ export class WidgetRepository {
     }
   }
 
+  /** 删除卡片：同时清掉 widgets 行与 form_widget_map 映射（桌面已上屏的卡片由系统侧管理生命周期） */
+  async deleteWidget(widgetId: string): Promise<void> {
+    const store = await this.getStore();
+    store.beginTransaction();
+    try {
+      await store.executeSql(`DELETE FROM ${TABLE_WIDGETS} WHERE widget_id = ?`, [widgetId]);
+      await store.executeSql(`DELETE FROM ${TABLE_FORM_MAP} WHERE widget_id = ?`, [widgetId]);
+      store.commit();
+    } catch (e) {
+      try {
+        store.rollBack();
+      } catch (ignore) {
+        // ignore
+      }
+      throw e as Error;
+    }
+  }
+
   async removeForm(formId: string): Promise<void> {
     const store = await this.getStore();
     // 先查出被移除卡片的 widgetId，再按剩余映射数回写 on_screen

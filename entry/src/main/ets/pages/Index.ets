@@ -20,6 +20,7 @@ import { MessageCircleIcon, LayoutGridIcon, ClockIcon } from '../design/Animated
 struct Index {
   @State bundleName: string = '';
   @State currentTab: number = 0;
+  private switchTabPoll: number = -1;
   @State onboardStep: number = -1; // -1 = 已完成；0 = 欢迎页；1 = 选 Bot
   @State selectedBotIdx: number = 0;
   @State selectedBotIds: string[] = ['bot_habit'];
@@ -47,6 +48,21 @@ struct Index {
       bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT
     ).name;
     this.seed();
+    // 监听来自 Widgets 详情页的「AI 修改」跳转到对话页请求
+    this.switchTabPoll = setInterval(() => {
+      const target = AppStorage.get<number>('pincard_switch_tab');
+      if (target !== undefined && target >= 0 && target !== this.currentTab) {
+        this.currentTab = target;
+        AppStorage.setOrCreate('pincard_switch_tab', -1);
+      }
+    }, 300);
+  }
+
+  aboutToDisappear(): void {
+    if (this.switchTabPoll >= 0) {
+      clearInterval(this.switchTabPoll);
+      this.switchTabPoll = -1;
+    }
   }
 
   private async seed(): Promise<void> {

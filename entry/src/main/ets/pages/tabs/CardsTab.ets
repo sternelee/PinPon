@@ -33,6 +33,7 @@ export struct CardsTab {
   @State moreTrigger: number = 0;
   @State homeTrigger: number = 0;
   @State showEditPopup: boolean = false;
+  @State confirmDelete: boolean = false;
   @State showBotPopup: boolean = false;
   @State showHomePopup: boolean = false;
   @State homeSc: number = 1;
@@ -188,6 +189,28 @@ export struct CardsTab {
     await this.persistAndSync(updated, `已关联到 ${botName}`);
   }
 
+  /** 删除当前选中卡片（含桌面映射），返回列表并刷新 */
+  private async deleteSelected(): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    await repo.deleteWidget(this.selected.widgetId);
+    this.selected = null;
+    this.confirmDelete = false;
+    await this.reload();
+  }
+
+  /** 跳转到对话页，让 AI 二次修改这张卡片（通过 AppStorage 共享聚焦 ID） */
+  private editWithAI(): void {
+    if (this.selected === null) {
+      return;
+    }
+    AppStorage.setOrCreate('pincard_ai_edit_widget', this.selected.widgetId);
+    AppStorage.setOrCreate('pincard_ai_edit_title', this.selected.title);
+    AppStorage.setOrCreate('pincard_switch_tab', 0);
+  }
+
   private async resetProgress(): Promise<void> {
     if (this.selected === null) {
       return;
@@ -297,6 +320,8 @@ export struct CardsTab {
         Row() {
           Column({ space: 6 }) {
             PencilIcon({ color: PinTokens.textPrimary, dim: 20, strokeW: 2, trigger: this.editTrigger })
+            Text('AI 修改').fontSize(12).fontColor(PinTokens.actionBlue)
+              .onClick(() => this.editWithAI())
             Text('Edit').fontSize(12).fontColor(PinTokens.textSecondary)
           }
           .layoutWeight(1)
@@ -344,6 +369,51 @@ export struct CardsTab {
       .backgroundColor(PinTokens.bgPage)
 
       // 自绘气泡菜单：遮罩与菜单卡片是兄弟节点（避免父子 onClick 互相抢占）
+      // 删除确认弹窗
+      if (this.confirmDelete) {
+        Column() {
+          Column({ space: 16 }) {
+            Text('删除这张卡片？')
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(PinTokens.textPrimary)
+            Text('将同时移除桌面映射，操作不可撤销')
+              .fontSize(12)
+              .fontColor(PinTokens.textSecondary)
+            Row({ space: 12 }) {
+              Text('取消')
+                .fontSize(14)
+                .fontColor(PinTokens.textSecondary)
+                .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+                .onClick(() => {
+                  this.confirmDelete = false;
+                })
+              Text('删除')
+                .fontSize(14)
+                .fontColor('#FFFFFF')
+                .backgroundColor('#E8623A')
+                .borderRadius(16)
+                .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+                .onClick(() => {
+                  this.deleteSelected();
+                })
+            }
+          }
+          .padding(24)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(20)
+          .shadow({ radius: 24, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 8 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor('rgba(0,0,0,0.35)')
+        .onClick(() => {
+          this.confirmDelete = false;
+        })
+      }
+
       if (this.showEditPopup || this.showBotPopup || this.showHomePopup) {
         Column()
           .width('100%')
@@ -445,6 +515,10 @@ export struct CardsTab {
       MenuItem({ content: '恢复默认配色' })
         .onClick(() => this.applyThemePreset('plum_glass'))
       MenuItem({ content: `查看 ID：${w.widgetId.substring(0, 12)}…` })
+      MenuItem({ content: '🗑 删除卡片' })
+        .onClick(() => {
+          this.confirmDelete = true;
+        })
     }
   }
 
