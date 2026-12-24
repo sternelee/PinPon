@@ -2,6 +2,7 @@ import { relationalStore } from '@kit.ArkData';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { preferences } from '@kit.ArkData';
 import { fetchCalendarSummary, fetchTodaySteps, fetchAppUsageToday, formatDuration } from './DeviceDataService';
+import { fetchWeather } from './WeatherService';
 import { common } from '@kit.AbilityKit';
 import {
   createDefaultWidget,
@@ -656,6 +657,29 @@ export class WidgetRepository {
           dsl.data.current = steps;
         }
         dsl.data.subtitle = steps > 0 ? '今日已走步数' : '走起路来，数据就来了';
+      } else if (src === 'daily_brief') {
+        // 日报卡：同时采集日程 + 步数 + 天气，打包成结构化摘要
+        const summary = await fetchCalendarSummary(this.context);
+        const steps = await fetchTodaySteps();
+        const w = await fetchWeather(this.context);
+        dsl.data.current = summary.todayCount;
+        dsl.data.target = steps;
+        dsl.data.weatherTitle = w.weatherTitle;
+        dsl.data.weatherIcon = w.weatherIcon;
+        // subtitle 存下一场日程；insight 存天气与温度
+        dsl.data.subtitle = summary.next !== null ? `${summary.next.timeText} ${summary.next.title}` : '今日无日程';
+        dsl.data.insight = `${w.weatherTitle} ${w.temperature !== 0 ? w.temperature + '°' : ''} · 降水 ${w.rainProbability}%`;
+        // tasksJson 存今日日程标题列表
+        if (summary.todayTitles.length > 0) {
+          dsl.data.tasksJson = JSON.stringify(summary.todayTitles);
+        }
+      } else if (src === 'weather_commute') {
+        const w = await fetchWeather(this.context);
+        dsl.data.current = w.rainProbability;
+        dsl.data.weatherTitle = w.weatherTitle;
+        dsl.data.weatherIcon = w.weatherIcon;
+        dsl.data.subtitle = w.temperature !== 0 ? `${w.temperature}°C` : dsl.data.subtitle;
+        dsl.data.insight = w.rainProbability >= 50 ? '记得带伞' : '出门顺利';
       } else if (src === 'app_usage') {
         const usage = await fetchAppUsageToday(this.context);
         dsl.data.current = Math.floor(usage / 60000);  // 分钟

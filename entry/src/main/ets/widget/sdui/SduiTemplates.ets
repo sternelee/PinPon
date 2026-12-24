@@ -1127,6 +1127,96 @@ export struct DailyStepsCard {
   }
 }
 
+
+/** 今日日报卡：日程 + 步数 + 天气三合一（数据源 daily_brief），奶油纸感 + 分区贴纸 */
+@Component
+export struct DailyBriefCard {
+  @Prop title: string = '今日日报';
+  @Prop current: number = 0;        // 日程数
+  @Prop target: number = 0;         // 步数
+  @Prop subtitle: string = '';      // 下一场日程
+  @Prop insight: string = '';       // 天气与降水
+  @Prop tasksJson: string = '';     // 今日日程标题
+  @Prop weatherIcon: string = 'sun';
+  @Prop motionType: string = 'auto';
+  @State floatY: number = -3;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 2400, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.floatY = 3;
+    });
+  }
+
+  private eventTitles(): string[] {
+    try {
+      const arr = JSON.parse(this.tasksJson) as Object[];
+      return arr.map((t: Object) => t as string).slice(0, 2);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  build() {
+    Column({ space: 0 }) {
+      // 顶部：标题 + 天气贴纸
+      Row() {
+        Text(this.title).fontSize(14).fontWeight(FontWeight.Bold).fontColor('#4A3A28')
+        Blank()
+        Row({ space: 4 }) {
+          StickerGlyph({ stickerKey: this.weatherIcon.length > 0 ? this.weatherIcon : 'sun', dim: 22 })
+          Text(this.insight).fontSize(10).fontColor('#8A6D4A')
+        }
+      }.width('100%')
+
+      // 中部：下一场日程（高亮）
+      Row({ space: 8 }) {
+        StickerGlyph({ stickerKey: 'calendar', dim: 30 })
+          .translate({ y: this.floatY })
+        Column({ space: 2 }) {
+          Text(this.subtitle.length > 0 ? this.subtitle : '今日无日程')
+            .fontSize(15)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#3A2E18')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(`${this.current} 场日程`)
+            .fontSize(11)
+            .fontColor('#8A6D4A')
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 10 })
+
+      // 今日日程标题（最多 2 条）
+      ForEach(this.eventTitles(), (t: string, i: number) => {
+        Row({ space: 6 }) {
+          Text('·').fontSize(12).fontColor('#B09A78')
+          Text(t).fontSize(12).fontColor('#6B5232').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.width('100%')
+      }, (t: string, i: number) => `${i}_${t}`)
+
+      // 底部：步数
+      Row({ space: 6 }) {
+        StickerGlyph({ stickerKey: 'sneaker', dim: 22 })
+        Text(this.target > 0 ? `已走 ${this.target} 步` : '还没走动')
+          .fontSize(12)
+          .fontColor('#6B5232')
+      }
+      .width('100%')
+      .margin({ top: 10 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+    .linearGradient({ angle: 160, colors: [['#FFF8EC', 0.0], ['#FFEFD6', 1.0]] })
+  }
+}
+
 /**
  * SDUI 分发器：卡片入口组件只负责接收 LocalStorage 原始字段，再交给对应原子模板。
  * 后续接入 LLM 新模板时，只需扩展 WidgetTemplate + 在此注册分支。
@@ -1161,7 +1251,9 @@ export struct WidgetSduiRenderer {
 
   build() {
     Column() {
-      if (this.template === 'daily_schedule') {
+      if (this.template === 'daily_brief') {
+        DailyBriefCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, insight: this.insight, tasksJson: this.tasksJson, weatherIcon: this.weatherIcon, motionType: this.motionType })
+      } else if (this.template === 'daily_schedule') {
         DailyScheduleCard({ title: this.title, current: this.current, subtitle: this.subtitle, insight: this.insight, motionType: this.motionType })
       } else if (this.template === 'daily_steps') {
         DailyStepsCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, motionType: this.motionType })

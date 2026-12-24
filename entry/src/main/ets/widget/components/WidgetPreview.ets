@@ -111,7 +111,7 @@ export struct WidgetPreview {
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
-    } else if (this.dsl !== null && (this.dsl!.template === 'daily_schedule' || this.dsl!.template === 'daily_steps')) {
+    } else if (this.dsl !== null && (this.dsl!.template === 'daily_schedule' || this.dsl!.template === 'daily_steps' || this.dsl!.template === 'daily_brief')) {
       // 数据驱动卡（日程/步数）预览
       Column() {
         WidgetSduiRenderer({
@@ -122,6 +122,8 @@ export struct WidgetPreview {
           target: this.dsl!.data.target,
           subtitle: this.dsl!.data.subtitle,
           insight: this.dsl!.data.insight,
+          tasksJson: this.dsl!.data.tasksJson,
+          weatherIcon: this.dsl!.data.weatherIcon,
           motionType: this.dsl!.data.motionType
         })
       }

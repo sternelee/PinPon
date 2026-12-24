@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
 import { promptAction } from '@kit.ArkUI';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { WidgetDsl, createDefaultWidget, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
@@ -55,8 +56,8 @@ export struct CardsTab {
   /** 新模板演示卡（awe0_io 风格）：不存在时插入，方便直接看到新模板效果 */
   private async ensureTemplateDemos(): Promise<void> {
     const repo = WidgetRepository.getInstance(this.ctx());
-    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train', 'demo_custom', 'demo_schedule', 'demo_steps'];
-    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card', 'daily_schedule', 'daily_steps'];
+    const demoIds: string[] = ['demo_umbrella', 'demo_queue', 'demo_bath', 'demo_store', 'demo_laundry', 'demo_lamp', 'demo_train', 'demo_custom', 'demo_schedule', 'demo_steps', 'demo_brief'];
+    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card', 'daily_schedule', 'daily_steps', 'daily_brief'];
     for (let i = 0; i < demoIds.length; i++) {
       const existing = await repo.getWidget(demoIds[i]);
       if (existing === null) {
@@ -71,6 +72,9 @@ export struct CardsTab {
           dsl.data.source = 'health_steps';
           dsl.data.target = 8000;
         }
+        if (demoIds[i] === 'demo_brief') {
+          dsl.data.source = 'daily_brief';
+        }
         await repo.saveWidget(dsl);
       } else if (demoIds[i] === 'demo_custom' && existing.data.customSpecJson.length === 0) {
         // 旧版本 demo_custom 没存上 spec，补齐
@@ -78,9 +82,19 @@ export struct CardsTab {
         await repo.saveWidget(existing);
       }
     }
+    // 天气/日报需要定位权限：先检查，未授予则申请一次（仅首次）
+    try {
+      const granted = await SystemPermissionGateway.checkGranted(this.ctx(), ['location']);
+      if (granted.indexOf('location') < 0) {
+        await SystemPermissionGateway.requestFromUser(this.ctx() as common.UIAbilityContext, ['location']);
+      }
+    } catch (e) {
+      // 权限申请失败不阻断，天气会走兜底
+    }
     // 数据卡创建后立即采集一次真实设备数据（日程/步数）
     await repo.refreshWidgetData('demo_schedule');
     await repo.refreshWidgetData('demo_steps');
+    await repo.refreshWidgetData('demo_brief');
     this.reload();
   }
 

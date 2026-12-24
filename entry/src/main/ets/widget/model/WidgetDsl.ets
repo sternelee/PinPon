@@ -3,7 +3,7 @@
  * 端侧所有卡片数据落库、上屏渲染前都必须先经过 normalizeWidgetDsl 兜底校验。
  */
 
-export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number' | 'bath_temp' | 'store_receipt' | 'laundry_timer' | 'night_light' | 'train_arrival' | 'custom_card' | 'daily_schedule' | 'daily_steps';
+export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number' | 'bath_temp' | 'store_receipt' | 'laundry_timer' | 'night_light' | 'train_arrival' | 'custom_card' | 'daily_schedule' | 'daily_steps' | 'daily_brief';
 export type WidgetSize = '2x2' | '2x4';
 export type ThemePreset =
   'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white' | 'sunset_paper';
@@ -52,7 +52,7 @@ export interface WidgetDsl {
   action: WidgetActionSpec;
 }
 
-const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card', 'daily_schedule', 'daily_steps'];
+const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number', 'bath_temp', 'store_receipt', 'laundry_timer', 'night_light', 'train_arrival', 'custom_card', 'daily_schedule', 'daily_steps', 'daily_brief'];
 const SIZES: string[] = ['2x2', '2x4'];
 const PRESETS: string[] = [
   'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'
@@ -310,7 +310,7 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
     'ring_counter': '喝水打卡', 'quick_metric': '今日打卡', 'journal_sticker': '今日手帐',
     'umbrella_weather': '出门前', 'queue_number': '拉面叫号', 'bath_temp': '泡澡',
     'store_receipt': '便利店', 'laundry_timer': '洗衣机', 'night_light': '小夜灯',
-    'train_arrival': '电车到站', 'trend_bars': '阅读趋势', 'brief_insight': '今日简报', 'custom_card': '自定义卡片', 'daily_schedule': '今日日程', 'daily_steps': '今日步数'
+    'train_arrival': '电车到站', 'trend_bars': '阅读趋势', 'brief_insight': '今日简报', 'custom_card': '自定义卡片', 'daily_schedule': '今日日程', 'daily_steps': '今日步数', 'daily_brief': '今日日报'
   };
   const defaultTitle = titleMap[template] || '今日简报';
   const defaultUnit = template === 'ring_counter' ? '杯'

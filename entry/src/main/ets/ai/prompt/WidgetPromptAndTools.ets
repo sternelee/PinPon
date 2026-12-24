@@ -115,6 +115,12 @@ ${summary}
    - 本应用使用时长 → data_source="app_usage"（配 quick_metric 或 custom_card），单位分钟。
    - 这些卡片的数据由端侧 DeviceDataService 采集，refresh 时自动更新，LLM 无需也无法伪造数值（current 会被真实数据覆盖）。
 
+5.12 今日日报综合卡（daily_brief，数据最全的可爱卡片）：
+   - 用户说「今日日报 / 今日总结 / 今日一览 / 我今天怎么样」时，用 template="daily_brief"，data_source="daily_brief"。
+   - 端侧一次性采集日程+步数+天气，卡片含：下一场日程高亮、今日日程列表、步数、天气与降水概率，奶油纸感配色。
+5.13 出门前天气卡真实数据（weather_commute）：
+   - umbrella_weather 模板配 data_source="weather_commute" 时，端侧用 Location Kit 定位 + Open-Meteo 拉真实降水概率/天气词/气温，refresh 自动更新。
+
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
      bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
@@ -153,12 +159,12 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card", "daily_schedule", "daily_steps"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card", "daily_schedule", "daily_steps", "daily_brief"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
           "accent_color": { "type": "string", "description": "可选自定义强调色 HEX，如 #FF6B35" },
-          "data_source": { "type": "string", "enum": ["manual", "health_steps", "health_calories", "calendar_next", "weather_commute", "app_usage"] },
+          "data_source": { "type": "string", "enum": ["manual", "health_steps", "health_calories", "calendar_next", "weather_commute", "app_usage", "daily_brief"] },
           "target": { "type": "number" },
           "current": { "type": "number", "description": "场景卡关键数值：降水概率%/叫号号码/水温/合计金额/剩余分钟/站台号" },
           "subtitle": { "type": "string", "description": "场景卡状态文案，如「排队中」「水放好了，去泡吧」「洗好了」「已到站 请上车」" },
@@ -189,7 +195,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "widget_id": { "type": "string" },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card", "daily_schedule", "daily_steps"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number", "bath_temp", "store_receipt", "laundry_timer", "night_light", "train_arrival", "custom_card", "daily_schedule", "daily_steps", "daily_brief"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
