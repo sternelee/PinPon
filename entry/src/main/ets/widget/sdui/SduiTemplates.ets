@@ -479,7 +479,22 @@ export struct UmbrellaWeatherCard {
   @Prop weatherIcon: string = 'rain';
   @Prop subtitle: string = '';       // 确认状态（如「带上了」）
   @Prop accentColor: string = '#F7C948';
+  @Prop motionType: string = 'auto';
   @State brought: boolean = false;
+  @State swayAngle: number = -5;
+  @State rainY: number = 0;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    // 雨伞轻摆（-5° ~ 5° 往返）
+    animateTo({ duration: 2200, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.swayAngle = 5;
+    });
+    // 雨滴下落（0 → 26 循环）
+    animateTo({ duration: 1400, iterations: -1, curve: Curve.Linear, playMode: PlayMode.Normal }, () => {
+      this.rainY = 26;
+    });
+  }
 
   build() {
     Column({ space: 0 }) {
@@ -498,12 +513,23 @@ export struct UmbrellaWeatherCard {
 
       // 中部：雨伞插画 + 降水概率
       Row({ space: 8 }) {
-        // 雨伞（手绘贴纸，大尺寸的 umbrella）
+        // 雨伞（手绘贴纸 + 轻摆 + 雨滴下落）
         Column() {
+          // 雨滴（3 滴，从伞上方下落）
+          Row({ space: 8 }) {
+            ForEach([0, 1, 2], (i: number) => {
+              Text('💧')
+                .fontSize(9)
+                .opacity(0.7)
+                .translate({ y: this.rainY - (i * 8) })
+            }, (i: number) => `${i}`)
+          }
+          .height(20)
           StickerGlyph({ stickerKey: 'umbrella', dim: 64 })
+            .rotate({ angle: this.swayAngle })
         }
         .width(76)
-        .height(76)
+        .height(88)
         .justifyContent(FlexAlign.Center)
 
         Column({ space: 0 }) {
@@ -558,6 +584,31 @@ export struct QueueNumberCard {
   @Prop current: number = 42;        // 当前号码
   @Prop subtitle: string = '排队中'; // 状态：排队中 / 叫到我了，去端面
   @Prop accentColor: string = '#E8623A';
+  @Prop motionType: string = 'auto';
+  @State flipScaleY: number = 1.0;
+  private flipTimer: number = -1;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    // 每 2.6s 翻一次牌：压扁 → 弹开（模拟翻牌器）
+    this.flipTimer = setInterval(() => {
+      animateTo({ duration: 320, curve: Curve.EaseIn }, () => {
+        this.flipScaleY = 0.06;
+      });
+      setTimeout(() => {
+        animateTo({ duration: 360, curve: Curve.EaseOut }, () => {
+          this.flipScaleY = 1.0;
+        });
+      }, 320);
+    }, 2600);
+  }
+
+  aboutToDisappear(): void {
+    if (this.flipTimer >= 0) {
+      clearInterval(this.flipTimer);
+      this.flipTimer = -1;
+    }
+  }
 
   build() {
     Column({ space: 0 }) {
@@ -597,6 +648,7 @@ export struct QueueNumberCard {
             .justifyContent(FlexAlign.Center)
             .backgroundColor('#20242B')
             .borderRadius(8)
+            .scale({ y: this.flipScaleY })
           }, (d: string, i: number) => `${d}_${i}`)
         }
 
@@ -641,6 +693,19 @@ export struct BathTempCard {
   @Prop title: string = '泡澡';
   @Prop current: number = 42;
   @Prop subtitle: string = '水放好了，去泡吧';
+  @Prop motionType: string = 'auto';
+  @State duckY: number = -4;
+  @State waveOpacity: number = 0.75;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 1800, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.duckY = 4;
+    });
+    animateTo({ duration: 2400, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.waveOpacity = 1.0;
+    });
+  }
 
   build() {
     Column({ space: 0 }) {
@@ -657,6 +722,7 @@ export struct BathTempCard {
           .fontColor('#1E3A4C')
           .layoutWeight(1)
         StickerGlyph({ stickerKey: 'duck', dim: 56 })
+          .translate({ y: this.duckY })
       }
       .width('100%')
       .margin({ top: 10 })
@@ -673,6 +739,7 @@ export struct BathTempCard {
           .textAlign(TextAlign.Center)
           .padding({ top: 4, bottom: 8 })
           .backgroundColor('#6FB8DF')
+          .opacity(this.waveOpacity)
       }
       .width('100%')
       .margin({ top: 8 })
@@ -752,6 +819,16 @@ export struct LaundryTimerCard {
   @Prop title: string = '洗衣机';
   @Prop current: number = 0;      // 剩余分钟
   @Prop subtitle: string = '洗好了';
+  @Prop motionType: string = 'auto';
+  @State drumAngle: number = 0;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    // 滚筒持续旋转（洗好了就慢速，洗涤中快速）
+    animateTo({ duration: this.current === 0 ? 5200 : 1800, iterations: -1, curve: Curve.Linear, playMode: PlayMode.Normal }, () => {
+      this.drumAngle = 360;
+    });
+  }
 
   build() {
     Column({ space: 0 }) {
@@ -763,6 +840,7 @@ export struct LaundryTimerCard {
 
       Row({ space: 10 }) {
         StickerGlyph({ stickerKey: 'washer', dim: 62 })
+          .rotate({ angle: this.drumAngle })
         Column({ space: 2 }) {
           Text(`0:${this.current.toString().padStart(2, '0')}`)
             .fontSize(30)
@@ -791,7 +869,16 @@ export struct LaundryTimerCard {
 export struct NightLightCard {
   @Prop title: string = '小夜灯';
   @Prop subtitle: string = '晚安';
+  @Prop motionType: string = 'auto';
   @State lightOn: boolean = false;
+  @State glowOpacity: number = 0.55;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 2000, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.glowOpacity = 1.0;
+    });
+  }
 
   build() {
     Column({ space: 0 }) {
@@ -806,7 +893,8 @@ export struct NightLightCard {
 
       Row({ space: 10 }) {
         StickerGlyph({ stickerKey: 'lamp', dim: 64 })
-          .opacity(this.lightOn ? 1.0 : 0.45)
+          .opacity(this.lightOn ? this.glowOpacity : 0.45)
+          .scale({ x: this.lightOn ? 1.0 + (this.glowOpacity - 0.55) * 0.08 : 1.0, y: this.lightOn ? 1.0 + (this.glowOpacity - 0.55) * 0.08 : 1.0 })
         Column({ space: 6 }) {
           Text(this.lightOn ? '晚安' : this.subtitle === '晚安' ? '早安' : this.subtitle)
             .fontSize(15)
@@ -852,16 +940,30 @@ export struct TrainArrivalCard {
   @Prop title: string = '电车到站';
   @Prop current: number = 2;        // 站台号
   @Prop subtitle: string = '已到站 请上车';
+  @Prop motionType: string = 'auto';
+  @State trainX: number = -26;
+  @State ledOpacity: number = 1.0;
+
+  aboutToAppear(): void {
+    if (this.motionType === 'none') { return; }
+    animateTo({ duration: 2600, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
+      this.trainX = 26;
+    });
+    animateTo({ duration: 850, iterations: -1, curve: Curve.Linear, playMode: PlayMode.Alternate }, () => {
+      this.ledOpacity = 0.5;
+    });
+  }
 
   build() {
     Column({ space: 0 }) {
-      // LED 字幕屏
+      // LED 字幕屏（闪烁）
       Row() {
         Text(this.subtitle)
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor('#7CFC9A')
           .maxLines(1)
+          .opacity(this.ledOpacity)
       }
       .width('100%')
       .padding({ left: 10, right: 10, top: 6, bottom: 6 })
@@ -877,9 +979,10 @@ export struct TrainArrivalCard {
       .width('100%')
       .margin({ top: 6 })
 
-      // 电车插画
+      // 电车插画（左右跑动）
       Row() {
         StickerGlyph({ stickerKey: 'train', dim: 96 })
+          .translate({ x: this.trainX })
       }
       .width('100%')
       .justifyContent(FlexAlign.Center)
@@ -922,6 +1025,7 @@ export struct WidgetSduiRenderer {
   @Prop laterText: string = '别忘了：';
   @Prop forceWide: boolean = false;
   @Prop lockedWide: boolean = false;
+  @Prop motionType: string = 'auto';
 
   build() {
     Column() {
@@ -947,25 +1051,27 @@ export struct WidgetSduiRenderer {
           weatherTitle: this.weatherTitle,
           weatherIcon: this.weatherIcon,
           subtitle: this.subtitle,
-          accentColor: this.accentColor
+          accentColor: this.accentColor,
+          motionType: this.motionType
         })
       } else if (this.template === 'queue_number') {
         QueueNumberCard({
           title: this.title,
           current: this.current,
           subtitle: this.subtitle,
-          accentColor: this.accentColor
+          accentColor: this.accentColor,
+          motionType: this.motionType
         })
       } else if (this.template === 'bath_temp') {
-        BathTempCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+        BathTempCard({ title: this.title, current: this.current, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'store_receipt') {
         StoreReceiptCard({ title: this.title, current: this.current, subtitle: this.subtitle })
       } else if (this.template === 'laundry_timer') {
-        LaundryTimerCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+        LaundryTimerCard({ title: this.title, current: this.current, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'night_light') {
-        NightLightCard({ title: this.title, subtitle: this.subtitle })
+        NightLightCard({ title: this.title, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'train_arrival') {
-        TrainArrivalCard({ title: this.title, current: this.current, subtitle: this.subtitle })
+        TrainArrivalCard({ title: this.title, current: this.current, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'ring_counter') {
         RingCounterCard({
           title: this.title,

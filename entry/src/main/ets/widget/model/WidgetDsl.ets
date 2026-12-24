@@ -26,6 +26,7 @@ export interface WidgetDataSpec {
   nextTriggerAt: number;    // 下一次喂食毫秒时间戳
   reminderIds: number[];    // 已注册的系统代理提醒 ID（用于取消/重排）
   tasksJson: string;        // 手帐事项 JSON 数组（journal_sticker 模板使用）
+  motionType: string;       // 动效类型：auto/none/slide_loop/rotate_loop/float_loop/pulse_loop/blink_loop/flip_loop
   weatherTitle: string;     // 天气词（如「晴天」）
   weatherIcon: string;      // 天气贴纸 key（如 sun / rain）
   leadText: string;         // 正文引导词（如「今天是」）
@@ -335,6 +336,7 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
       nextTriggerAt: 0,
       reminderIds: [],
       tasksJson: defaultJournalItemsJson(),
+      motionType: 'auto',
       weatherTitle: template === 'umbrella_weather' ? '小雨' : '晴天',
       weatherIcon: template === 'umbrella_weather' ? 'rain' : 'sun',
       leadText: '今天是',
@@ -409,6 +411,7 @@ export function normalizeWidgetDsl(rawJson: string, fallbackWidgetId: string): W
       nextTriggerAt: readNumber(dataRaw, 'next_trigger_at', 0),
       reminderIds: readNumList(dataRaw, 'reminder_ids'),
       tasksJson: readString(dataRaw, 'tasks_json', base.data.tasksJson),
+      motionType: readString(dataRaw, 'motion_type', base.data.motionType),
       weatherTitle: readString(dataRaw, 'weather_title', base.data.weatherTitle),
       weatherIcon: readString(dataRaw, 'weather_icon', base.data.weatherIcon),
       leadText: readString(dataRaw, 'lead_text', base.data.leadText),

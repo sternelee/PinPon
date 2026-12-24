@@ -125,7 +125,8 @@ export struct WidgetPreview {
           unit: this.dsl!.data.unit,
           subtitle: this.dsl!.data.subtitle,
           weatherTitle: this.dsl!.data.weatherTitle,
-          weatherIcon: this.dsl!.data.weatherIcon
+          weatherIcon: this.dsl!.data.weatherIcon,
+          motionType: this.dsl!.data.motionType
         })
       }
       .width('100%')

@@ -83,6 +83,11 @@ ${summary}
    - 小夜灯/台灯/睡觉灯 → template="night_light"，data.subtitle 填「晚安」或「早安」。
    - 电车/地铁/到站/站台 → template="train_arrival"，data.current 填站台号（如 2），data.subtitle 填 LED 字幕（如「已到站 请上车」「请注意 关车门」）。
 
+5.8 动效（motion_type，可选）：
+   - awe0_io 场景卡默认自动动效（电车跑动/翻牌/滚筒旋转/鸭子浮动/灯光脉冲/雨滴下落）。
+   - 可通过 data.motion_type 指定：auto(默认自动)/none(关闭动效)/slide_loop(平移)/rotate_loop(旋转)/float_loop(浮动)/pulse_loop(脉冲)/blink_loop(闪烁)/flip_loop(翻牌)。
+   - 用户说「不要动效」「静态卡片」时设 none；「让电车跑起来」「数字翻牌」等要求动效时设 auto 或对应类型。
+
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
      bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
@@ -128,6 +133,11 @@ export function buildToolsJson(): string {
           "accent_color": { "type": "string", "description": "可选自定义强调色 HEX，如 #FF6B35" },
           "data_source": { "type": "string", "enum": ["manual", "health_steps", "health_calories", "calendar_next", "weather_commute"] },
           "target": { "type": "number" },
+          "current": { "type": "number", "description": "场景卡关键数值：降水概率%/叫号号码/水温/合计金额/剩余分钟/站台号" },
+          "subtitle": { "type": "string", "description": "场景卡状态文案，如「排队中」「水放好了，去泡吧」「洗好了」「已到站 请上车」" },
+          "weather_title": { "type": "string", "description": "天气词，如「小雨」「晴天」（umbrella_weather 用）" },
+          "weather_icon": { "type": "string", "description": "天气贴纸 key：sun/rain/cloud" },
+          "motion_type": { "type": "string", "enum": ["auto", "none", "slide_loop", "rotate_loop", "float_loop", "pulse_loop", "blink_loop", "flip_loop"] },
           "unit": { "type": "string" },
           "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
           "step": { "type": "number" },
@@ -156,6 +166,11 @@ export function buildToolsJson(): string {
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
           "accent_color": { "type": "string" },
           "target": { "type": "number" },
+          "current": { "type": "number", "description": "场景卡关键数值：降水概率%/叫号号码/水温/合计金额/剩余分钟/站台号" },
+          "subtitle": { "type": "string", "description": "场景卡状态文案，如「排队中」「水放好了，去泡吧」「洗好了」「已到站 请上车」" },
+          "weather_title": { "type": "string", "description": "天气词，如「小雨」「晴天」（umbrella_weather 用）" },
+          "weather_icon": { "type": "string", "description": "天气贴纸 key：sun/rain/cloud" },
+          "motion_type": { "type": "string", "enum": ["auto", "none", "slide_loop", "rotate_loop", "float_loop", "pulse_loop", "blink_loop", "flip_loop"] },
           "unit": { "type": "string" },
           "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
           "step": { "type": "number" }

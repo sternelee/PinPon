@@ -567,6 +567,7 @@ export class WidgetRepository {
       },
       data: {
         source: existing.data.source,
+        motionType: existing.data.motionType,
         current: existing.data.current,
         target: patch.target !== undefined && patch.target > 0 ? patch.target : existing.data.target,
         unit: patch.unit !== undefined && patch.unit.length > 0 ? patch.unit : existing.data.unit,

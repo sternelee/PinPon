@@ -182,10 +182,14 @@ export class ToolCallExecutor {
       } as Record<string, Object>,
       'data': {
         'source': dataSource,
-        'current': isJournal ? 0 : 0,
+        'current': isJournal ? 0 : numField(args, 'current', 0),
         'target': isJournal ? 5 : Math.max(1, numField(args, 'target', botId === 'bot_cat' ? Math.max(1, remindTimes.length) : (template === 'ring_counter' ? 8 : defaults.data.target))),
         'unit': isJournal ? '件' : strField(args, 'unit', botId === 'bot_cat' ? '顿' : '次'),
         'reset_cycle': strField(args, 'reset_cycle', 'daily'),
+        'subtitle': strField(args, 'subtitle', ''),
+        'weather_title': strField(args, 'weather_title', ''),
+        'weather_icon': strField(args, 'weather_icon', ''),
+        'motion_type': strField(args, 'motion_type', 'auto'),
         'trend_values': [0, 0, 0, 0, 0, 0, 0],
         'feed_times': remindTimes,
         'tasks_json': isJournal ? tasksJson : defaultJournalItemsJson()
