@@ -320,8 +320,6 @@ export struct CardsTab {
         Row() {
           Column({ space: 6 }) {
             PencilIcon({ color: PinTokens.textPrimary, dim: 20, strokeW: 2, trigger: this.editTrigger })
-            Text('AI 修改').fontSize(12).fontColor(PinTokens.actionBlue)
-              .onClick(() => this.editWithAI())
             Text('Edit').fontSize(12).fontColor(PinTokens.textSecondary)
           }
           .layoutWeight(1)
@@ -510,6 +508,8 @@ export struct CardsTab {
   @Builder
   private moreMenu(w: WidgetDsl) {
     Menu() {
+      MenuItem({ content: '✨ AI 修改' })
+        .onClick(() => this.editWithAI())
       MenuItem({ content: '重置今日进度为 0' })
         .onClick(() => this.resetProgress())
       MenuItem({ content: '恢复默认配色' })
