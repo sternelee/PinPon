@@ -86,6 +86,8 @@ function toStorageJson(dsl: WidgetDsl): string {
     'data': {
       'source': dsl.data.source,
       'motion_type': dsl.data.motionType,
+      'photo_uri': dsl.data.photoUri,
+      'photo_frame': dsl.data.photoFrame,
       'custom_spec': dsl.data.customSpecJson,
       'sticker_spec': dsl.data.stickerSpecJson,
       'current': dsl.data.current,
@@ -577,6 +579,8 @@ export class WidgetRepository {
       },
       data: {
         source: existing.data.source,
+        photoUri: existing.data.photoUri,
+        photoFrame: existing.data.photoFrame,
         customSpecJson: existing.data.customSpecJson,
         stickerSpecJson: existing.data.stickerSpecJson,
         motionType: existing.data.motionType,

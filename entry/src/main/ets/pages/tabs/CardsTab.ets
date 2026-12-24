@@ -1,5 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
+import { pickPhotoAndCreateFrame } from '../../widget/data/PhotoFrameService';
 import { promptAction } from '@kit.ArkUI';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { WidgetDsl, createDefaultWidget, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
@@ -235,6 +236,21 @@ export struct CardsTab {
     AppStorage.setOrCreate('pincard_switch_tab', 0);
   }
 
+  /** 选照片做相框卡：依次让用户选相框样式（拍立得/海报/台历） */
+  @State showFramePicker: boolean = false;
+
+  private createPhotoFrame(): void {
+    this.showFramePicker = true;
+  }
+
+  private async pickFrameAndPhoto(frame: string): Promise<void> {
+    this.showFramePicker = false;
+    const id = await pickPhotoAndCreateFrame(this.ctx() as common.UIAbilityContext, frame);
+    if (id.length > 0) {
+      await this.reload();
+    }
+  }
+
   private async resetProgress(): Promise<void> {
     if (this.selected === null) {
       return;
@@ -391,6 +407,52 @@ export struct CardsTab {
       .backgroundColor(PinTokens.bgPage)
 
       // 自绘气泡菜单：遮罩与菜单卡片是兄弟节点（避免父子 onClick 互相抢占）
+      // 相框样式选择浮层
+      if (this.showFramePicker) {
+        Column() {
+          Column({ space: 14 }) {
+            Text('选相框样式')
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(PinTokens.textPrimary)
+            Row({ space: 16 }) {
+              ForEach([['polaroid', '拍立得'], ['poster', '海报'], ['desk_calendar', '台历']], (opt: string[]) => {
+                Column({ space: 6 }) {
+                  Text(opt[1])
+                    .fontSize(14)
+                    .fontColor(PinTokens.textPrimary)
+                    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+                    .backgroundColor('#F5F1E6')
+                    .borderRadius(14)
+                    .onClick(() => {
+                      this.pickFrameAndPhoto(opt[0]);
+                    })
+                }
+              }, (opt: string[]) => opt[0])
+            }
+            Text('取消')
+              .fontSize(13)
+              .fontColor(PinTokens.textSecondary)
+              .padding(8)
+              .onClick(() => {
+                this.showFramePicker = false;
+              })
+          }
+          .padding(24)
+          .backgroundColor('#FFFFFF')
+          .borderRadius(20)
+          .shadow({ radius: 24, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 8 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor('rgba(0,0,0,0.35)')
+        .onClick(() => {
+          this.showFramePicker = false;
+        })
+      }
+
       // 删除确认弹窗
       if (this.confirmDelete) {
         Column() {
@@ -555,9 +617,17 @@ export struct CardsTab {
             .fontWeight(FontWeight.Bold)
             .fontColor(PinTokens.textPrimary)
           Blank()
+          Text('+ 相框')
+            .fontSize(13)
+            .fontColor(PinTokens.actionBlue)
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .onClick(() => {
+              this.createPhotoFrame();
+            })
           Text(`${this.items.length} saved`)
             .fontSize(13)
             .fontColor(PinTokens.textSecondary)
+            .margin({ left: 10 })
         }
         .width('100%')
         .padding({ left: 20, right: 20, top: 20, bottom: 16 })

@@ -5,6 +5,7 @@ import { formatRemainText } from '../../pet/CatReminderService';
 import { JournalStickerCard, StickerGlyph } from '../sdui/JournalStickerCard';
 import { stickerForWidget, WidgetSduiRenderer } from '../sdui/SduiTemplates';
 import { CustomCardRenderer } from '../sdui/CustomCardRenderer';
+import { PhotoFrameCard } from '../sdui/PhotoFrameCard';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
@@ -110,6 +111,21 @@ export struct WidgetPreview {
           ? [['#FFFDF8', 0.0], ['#FFF1C8', 0.52], ['#FFD08B', 1.0]]
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+    } else if (this.dsl !== null && this.dsl!.template === 'photo_frame') {
+      Column() {
+        PhotoFrameCard({
+          title: this.dsl!.title,
+          photoUri: this.dsl!.data.photoUri,
+          photoFrame: this.dsl!.data.photoFrame,
+          subtitle: this.dsl!.data.subtitle,
+          motionType: this.dsl!.data.motionType
+        })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
     } else if (this.dsl !== null && (this.dsl!.template === 'daily_schedule' || this.dsl!.template === 'daily_steps' || this.dsl!.template === 'daily_brief')) {
       // 数据驱动卡（日程/步数）预览

@@ -2,6 +2,7 @@ import { resolveThemePalette, ThemePalette } from './ThemePalette';
 import { CatPortrait } from '../../design/CatPortrait';
 import { JournalStickerCard, StickerGlyph } from './JournalStickerCard';
 import { CustomCardRenderer } from './CustomCardRenderer';
+import { PhotoFrameCard } from './PhotoFrameCard';
 
 /** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
 export function stickerForWidget(botId: string, title: string, template: string): string {
@@ -1248,10 +1249,14 @@ export struct WidgetSduiRenderer {
   @Prop lockedWide: boolean = false;
   @Prop motionType: string = 'auto';
   @Prop customSpecJson: string = '';
+  @Prop photoUri: string = '';
+  @Prop photoFrame: string = 'polaroid';
 
   build() {
     Column() {
-      if (this.template === 'daily_brief') {
+      if (this.template === 'photo_frame') {
+        PhotoFrameCard({ title: this.title, photoUri: this.photoUri, photoFrame: this.photoFrame, subtitle: this.subtitle, motionType: this.motionType })
+      } else if (this.template === 'daily_brief') {
         DailyBriefCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, insight: this.insight, tasksJson: this.tasksJson, weatherIcon: this.weatherIcon, motionType: this.motionType })
       } else if (this.template === 'daily_schedule') {
         DailyScheduleCard({ title: this.title, current: this.current, subtitle: this.subtitle, insight: this.insight, motionType: this.motionType })
