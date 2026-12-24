@@ -58,7 +58,7 @@ export struct PhotoFrameCard {
       // 照片区（白边相框）
       Column() {
         if (this.photoUri.length > 0) {
-          Image(this.photoUri)
+          Image(this.photoUri.startsWith('file://') ? this.photoUri : `file://${this.photoUri}`)
             .width('100%')
             .aspectRatio(1.0)
             .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
@@ -114,7 +114,7 @@ export struct PhotoFrameCard {
       // 照片
       Column() {
         if (this.photoUri.length > 0) {
-          Image(this.photoUri)
+          Image(this.photoUri.startsWith('file://') ? this.photoUri : `file://${this.photoUri}`)
             .width('100%')
             .aspectRatio(1.1)
             .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
@@ -189,7 +189,7 @@ export struct PhotoFrameCard {
 
         // 照片
         if (this.photoUri.length > 0) {
-          Image(this.photoUri)
+          Image(this.photoUri.startsWith('file://') ? this.photoUri : `file://${this.photoUri}`)
             .width('100%')
             .aspectRatio(1.3)
             .objectFit(this.imageFit === 'contain' ? ImageFit.Contain : ImageFit.Cover)
