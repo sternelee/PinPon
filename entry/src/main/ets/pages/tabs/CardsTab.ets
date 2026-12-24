@@ -35,7 +35,6 @@ export struct CardsTab {
   @State moreTrigger: number = 0;
   @State homeTrigger: number = 0;
   @State showEditPopup: boolean = false;
-  @State showFramePicker: boolean = false;
   @State confirmDelete: boolean = false;
   @State showBotPopup: boolean = false;
   @State showHomePopup: boolean = false;
@@ -48,16 +47,6 @@ export struct CardsTab {
 
   aboutToAppear(): void {
     this.ensureTemplateDemos();
-    this.consumeFramePickerRequest();
-  }
-
-  /** 处理来自 ChatTab +号菜单的「上传照片做相框」请求 */
-  private consumeFramePickerRequest(): void {
-    const open = AppStorage.get<boolean>('pincard_open_frame_picker');
-    if (open === true) {
-      this.showFramePicker = true;
-      AppStorage.setOrCreate('pincard_open_frame_picker', false);
-    }
   }
 
   /** 组件树 DSL 演示：通勤卡（电车跑动 + 到站信息 + 带伞按钮） */
@@ -112,8 +101,7 @@ export struct CardsTab {
 
   private onActiveChange(): void {
     if (this.active) {
-      this.consumeFramePickerRequest();
-      this.reload();
+        this.reload();
     }
   }
 
@@ -248,24 +236,26 @@ export struct CardsTab {
     AppStorage.setOrCreate('pincard_switch_tab', 0);
   }
 
-  /** +相框：先选图片，再弹相框类型，最后创建 */
-  private pendingPhotoUri: string = '';
-
+  /** +相框：选图直接建卡（默认拍立得），样式在编辑里改 */
   private async createPhotoFrame(): Promise<void> {
     const uri = await pickPhotoUri(this.ctx() as common.UIAbilityContext);
     if (uri.length > 0) {
-      this.pendingPhotoUri = uri;
-      this.showFramePicker = true;
+      const id = await createFrameWithPhoto(this.ctx() as common.UIAbilityContext, uri, 'polaroid');
+      if (id.length > 0) {
+        await this.reload();
+      }
     }
   }
 
-  private async pickFrameAndPhoto(frame: string): Promise<void> {
-    this.showFramePicker = false;
-    const id = await createFrameWithPhoto(this.ctx() as common.UIAbilityContext, this.pendingPhotoUri, frame);
-    this.pendingPhotoUri = '';
-    if (id.length > 0) {
-      await this.reload();
-    }
+  /** 相框编辑：切换样式（拍立得/海报/台历） */
+  private async updateFrameStyle(frame: string): Promise<void> {
+    if (this.selected === null) { return; }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const w = this.selected;
+    w.data.photoFrame = frame;
+    w.title = frame === 'poster' ? '照片海报' : (frame === 'desk_calendar' ? '照片台历' : '照片相框');
+    await repo.saveWidget(w);
+    this.selected = w;
   }
 
   /** 相框编辑：调整图片缩放 */
@@ -457,53 +447,6 @@ export struct CardsTab {
       .backgroundColor(PinTokens.bgPage)
 
       // 自绘气泡菜单：遮罩与菜单卡片是兄弟节点（避免父子 onClick 互相抢占）
-      // 相框样式选择浮层
-      if (this.showFramePicker) {
-        Column() {
-          Column({ space: 14 }) {
-            Text('选相框样式')
-              .fontSize(16)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(PinTokens.textPrimary)
-            Row({ space: 16 }) {
-              ForEach([['polaroid', '拍立得'], ['poster', '海报'], ['desk_calendar', '台历']], (opt: string[]) => {
-                Column({ space: 6 }) {
-                  Text(opt[1])
-                    .fontSize(14)
-                    .fontColor(PinTokens.textPrimary)
-                    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-                    .backgroundColor('#F5F1E6')
-                    .borderRadius(14)
-                    .onClick(() => {
-                      this.pickFrameAndPhoto(opt[0]);
-                    })
-                }
-              }, (opt: string[]) => opt[0])
-            }
-            Text('取消')
-              .fontSize(13)
-              .fontColor(PinTokens.textSecondary)
-              .padding(8)
-              .onClick(() => {
-                this.showFramePicker = false;
-              })
-          }
-          .padding(24)
-          .backgroundColor('#FFFFFF')
-          .borderRadius(20)
-          .shadow({ radius: 24, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 8 })
-        }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
-        .backgroundColor('rgba(0,0,0,0.35)')
-        .zIndex(80)
-        .onClick(() => {
-          this.showFramePicker = false;
-        })
-      }
-
       // 删除确认弹窗
       if (this.confirmDelete) {
         Column() {
@@ -601,6 +544,23 @@ export struct CardsTab {
               }
               .width('100%')
               .margin({ top: 8, bottom: 8 })
+              // 相框样式切换
+              Row({ space: 10 }) {
+                Text('样式').fontSize(12).fontColor(PinTokens.textSecondary)
+                ForEach([['polaroid', '拍立得'], ['poster', '海报'], ['desk_calendar', '台历']], (opt: string[]) => {
+                  Text(opt[1])
+                    .fontSize(12)
+                    .fontColor(this.selected!.data.photoFrame === opt[0] ? '#FFFFFF' : PinTokens.textSecondary)
+                    .backgroundColor(this.selected!.data.photoFrame === opt[0] ? '#8F6A42' : '#F5F1E6')
+                    .borderRadius(10)
+                    .padding({ left: 12, right: 12, top: 5, bottom: 5 })
+                    .onClick(() => {
+                      this.updateFrameStyle(opt[0]);
+                    })
+                }, (opt: string[]) => opt[0])
+              }
+              .width('100%')
+              .margin({ bottom: 8 })
             }
 
             if (this.showEditPopup) {
