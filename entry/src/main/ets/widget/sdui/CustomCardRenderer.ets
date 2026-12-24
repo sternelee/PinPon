@@ -3,7 +3,7 @@
  * 让 AI 能自由组合布局（容器/文本/贴纸/按钮/动效），不再局限于预置模板。
  */
 
-import { CardNode, CustomCardSpec, NodeMotion } from './CustomCardDsl';
+import { CardNode, CustomCardSpec, NodeMotion, normalizeCustomCard } from './CustomCardDsl';
 import { StickerGlyph } from './JournalStickerCard';
 import { WidgetRepository } from '../data/WidgetRepository';
 
@@ -15,16 +15,24 @@ export struct CustomCardRenderer {
   @State motionValue: number = 0;
 
   aboutToAppear(): void {
-    try {
-      const spec = JSON.parse(this.specJson) as CustomCardSpec;
-      this.parsed = spec;
-    } catch (e) {
-      this.parsed = null;
-    }
+    // 必须走 normalizeCustomCard：裸 JSON.parse 的对象字段可能是 undefined
+    // （如 row 节点没填 bg 时 node.bg.length 会抛 TypeError）
+    this.parsed = normalizeCustomCard(this.specJson);
     // 统一动效驱动：0→1 往返循环，各节点按 motion 类型映射到不同变换
     animateTo({ duration: 2200, iterations: -1, curve: Curve.EaseInOut, playMode: PlayMode.Alternate }, () => {
       this.motionValue = 1;
     });
+  }
+
+  private bgColors(): Array<[string, number]> {
+    if (this.parsed !== null) {
+      return [[this.parsed!.bgTop, 0.0], [this.parsed!.bgBottom, 1.0]];
+    }
+    return [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]];
+  }
+
+  private safeChildren(): CardNode[] {
+    return this.parsed !== null ? this.parsed!.children : [];
   }
 
   private motionOffset(m: NodeMotion): number {
@@ -82,7 +90,7 @@ export struct CustomCardRenderer {
         .fontSize(node.size)
         .fontWeight(FontWeight.Medium)
         .fontColor(node.color)
-        .backgroundColor(node.bg.length > 0 ? node.bg : '#34A853')
+        .backgroundColor(node.bg && node.bg.length > 0 ? node.bg : '#34A853')
         .borderRadius(node.radius > 0 ? node.radius : 14)
         .padding({ left: 14, right: 14, top: 6, bottom: 6 })
         .onClick(() => {
@@ -93,39 +101,37 @@ export struct CustomCardRenderer {
         })
     } else if (node.type === 'row') {
       Row({ space: node.gap }) {
-        ForEach(node.children, (child: CardNode, idx: number) => {
+        ForEach(node.children || [], (child: CardNode, idx: number) => {
           this.renderNode(child)
         }, (child: CardNode, idx: number) => `${idx}_${child.type}_${child.text}`)
       }
       .alignItems(node.align === 'center' ? VerticalAlign.Center : (node.align === 'end' ? VerticalAlign.Bottom : VerticalAlign.Top))
-      .backgroundColor(node.bg.length > 0 ? node.bg : Color.Transparent)
+      .backgroundColor(node.bg && node.bg.length > 0 ? node.bg : Color.Transparent)
       .borderRadius(node.radius)
       .padding(node.pad)
-      .width(node.w === -1 ? '100%' : (node.w > 0 ? node.w : null))
+      .width(node.w === -1 ? '100%' : (node.w > 0 ? node.w : '100%'))
       .opacity(this.motionOpacity(node.motion))
     } else {
       // column
       Column({ space: node.gap }) {
-        ForEach(node.children, (child: CardNode, idx: number) => {
+        ForEach(node.children || [], (child: CardNode, idx: number) => {
           this.renderNode(child)
         }, (child: CardNode, idx: number) => `${idx}_${child.type}_${child.text}`)
       }
       .alignItems(node.align === 'center' ? HorizontalAlign.Center : (node.align === 'end' ? HorizontalAlign.End : HorizontalAlign.Start))
-      .backgroundColor(node.bg.length > 0 ? node.bg : Color.Transparent)
+      .backgroundColor(node.bg && node.bg.length > 0 ? node.bg : Color.Transparent)
       .borderRadius(node.radius)
       .padding(node.pad)
-      .width(node.w === -1 ? '100%' : (node.w > 0 ? node.w : null))
+      .width(node.w === -1 ? '100%' : (node.w > 0 ? node.w : '100%'))
       .opacity(this.motionOpacity(node.motion))
     }
   }
 
   build() {
     Column({ space: 8 }) {
-      if (this.parsed !== null) {
-        ForEach(this.parsed!.children, (child: CardNode, idx: number) => {
-          this.renderNode(child)
-        }, (child: CardNode, idx: number) => `${idx}_${child.type}`)
-      }
+      ForEach(this.safeChildren(), (child: CardNode, idx: number) => {
+        this.renderNode(child)
+      }, (child: CardNode, idx: number) => `${idx}_${child.type}`)
     }
     .width('100%')
     .height('100%')
@@ -133,9 +139,7 @@ export struct CustomCardRenderer {
     .alignItems(HorizontalAlign.Start)
     .linearGradient({
       angle: 160,
-      colors: this.parsed !== null
-        ? [[this.parsed!.bgTop, 0.0], [this.parsed!.bgBottom, 1.0]]
-        : [['#F7F9FB', 0.0], ['#FFFFFF', 1.0]]
+      colors: this.bgColors()
     })
   }
 }
