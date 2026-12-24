@@ -143,11 +143,24 @@ export class ToolCallExecutor {
       preset = 'sunset_paper';
     }
 
-    // 若模型传了自定义 tasks（字符串数组），转换为手帐事项；未传则用示例手帐事项
+    // 若模型传了自定义事项，优先使用；未传则用示例手帐事项
     let tasksJson = defaults.data.tasksJson;
     if (isJournal) {
+      // 形式一：tasks_json（JSON 字符串，LLM 按系统提示传的标准形式）
+      const tasksJsonRaw = args['tasks_json'];
+      if (typeof tasksJsonRaw === 'string' && (tasksJsonRaw as string).trim().length > 0) {
+        try {
+          const parsed = JSON.parse(tasksJsonRaw as string) as Object;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            tasksJson = tasksJsonRaw as string;
+          }
+        } catch (e) {
+          // 解析失败继续尝试 tasks 数组形式
+        }
+      }
+      // 形式二：tasks（字符串数组，简洁形式）
       const rawTasks = args['tasks'];
-      if (rawTasks !== undefined && Array.isArray(rawTasks)) {
+      if (tasksJson === defaults.data.tasksJson && rawTasks !== undefined && Array.isArray(rawTasks)) {
         const arr = rawTasks as Object[];
         const items: Object[] = [];
         for (let i = 0; i < arr.length && i < 10; i++) {
@@ -281,6 +294,25 @@ export class ToolCallExecutor {
     }
     if (typeof args['step'] === 'number') {
       patch.step = args['step'] as number;
+    }
+    // 手帐事项更新：支持 tasks_json（JSON 字符串）与 tasks（字符串数组）两种形式
+    if (typeof args['tasks_json'] === 'string' && (args['tasks_json'] as string).trim().length > 0) {
+      patch.tasksJson = args['tasks_json'] as string;
+    } else if (Array.isArray(args['tasks'])) {
+      const arr = args['tasks'] as Object[];
+      const items: Object[] = [];
+      for (let i = 0; i < arr.length && i < 10; i++) {
+        if (typeof arr[i] === 'string' && (arr[i] as string).trim().length > 0) {
+          const t: Record<string, Object> = {
+            'id': `j_${i}`, 'label': (arr[i] as string).substring(0, 12),
+            'icon': 'note', 'done': false, 'time': '', 'group': i < 2 ? 'plan' : 'later'
+          };
+          items.push(t);
+        }
+      }
+      if (items.length > 0) {
+        patch.tasksJson = JSON.stringify(items);
+      }
     }
 
     const updated = await repo.applyPatch(widgetId, patch);

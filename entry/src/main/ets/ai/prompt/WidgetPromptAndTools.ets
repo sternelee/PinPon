@@ -180,7 +180,8 @@ export function buildToolsJson(): string {
             "type": "array",
             "items": { "type": "string" },
             "description": "定时提醒时间点列表，24小时制 HH:mm，例如猫咪每日三餐 [08:00, 12:00, 18:00]。仅提醒类卡片需要填"
-          }
+          },
+          "tasks_json": { "type": "string", "description": "手帐事项 JSON 字符串数组 [{id,label,icon,done,time,group}]，journal_sticker 必填，根据用户输入生成真实事项" }
         },
         "required": ["bot_id", "template", "size", "title", "theme_preset", "data_source"]
       }
@@ -210,7 +211,8 @@ export function buildToolsJson(): string {
           "sticker_spec": { "type": "string", "description": "AI 生成贴纸的矢量绘制指令 JSON 字符串（StickerSpec）" },
           "unit": { "type": "string" },
           "reset_cycle": { "type": "string", "enum": ["daily", "weekly", "monthly", "never"] },
-          "step": { "type": "number" }
+          "step": { "type": "number" },
+          "tasks_json": { "type": "string", "description": "手帐事项更新（JSON 字符串数组），用户要求修改手帐内容时传入" }
         },
         "required": ["widget_id"]
       }

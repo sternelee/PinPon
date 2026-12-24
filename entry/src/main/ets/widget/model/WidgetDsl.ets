@@ -448,6 +448,7 @@ export interface WidgetPatch {
   unit?: string;
   resetCycle?: string;
   step?: number;
+  tasksJson?: string;   // 手帐事项更新（journal_sticker 模板）
 }
 
 export interface CardBindingPayload {

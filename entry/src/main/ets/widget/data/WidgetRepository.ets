@@ -590,7 +590,7 @@ export class WidgetRepository {
         feedTimes: existing.data.feedTimes,
         nextTriggerAt: existing.data.nextTriggerAt,
         reminderIds: existing.data.reminderIds,
-        tasksJson: existing.data.tasksJson,
+        tasksJson: patch.tasksJson !== undefined && patch.tasksJson.length > 0 ? patch.tasksJson : existing.data.tasksJson,
         weatherTitle: existing.data.weatherTitle,
         weatherIcon: existing.data.weatherIcon,
         leadText: existing.data.leadText,
