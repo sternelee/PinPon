@@ -532,6 +532,41 @@ export struct MicIcon {
   }
 }
 
+
+/** 眼睛图标（lucide eye / eye-off）：on=false 时叠加斜线表示隐藏 */
+@Component
+export struct EyeIcon {
+  @Prop color: string = '#1C1A19';
+  @Prop dim: number = 18;
+  @Prop strokeW: number = 2;
+  @Prop on: boolean = true;
+
+  build() {
+    Stack() {
+      // 眼睛外轮廓（椭圆弧线）
+      Path().commands('M2 12C4.5 7 8 4.5 12 4.5C16 4.5 19.5 7 22 12C19.5 17 16 19.5 12 19.5C8 19.5 4.5 17 2 12Z')
+        .width(px2vp(24)).height(px2vp(24))
+        .fill('transparent').stroke(this.color).strokeWidth(this.strokeW * px2vp(24) / this.dim).strokeLineCap(LineCapStyle.Round)
+        .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
+      // 瞳孔
+      Circle({ width: px2vp(5.5), height: px2vp(5.5) })
+        .fill('transparent')
+        .stroke(this.color)
+        .strokeWidth(this.strokeW * px2vp(24) / this.dim)
+        .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
+      // 隐藏时的斜线（eye-off）
+      if (!this.on) {
+        Path().commands('M3 3L21 21')
+          .width(px2vp(24)).height(px2vp(24))
+          .fill('transparent').stroke(this.color).strokeWidth(this.strokeW * px2vp(24) / this.dim).strokeLineCap(LineCapStyle.Round)
+          .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
+      }
+    }
+    .hitTestBehavior(HitTestMode.None)
+    .width(this.dim).height(this.dim)
+  }
+}
+
 @Component
 export struct CloseIcon {
   @Prop color: string = '#1C1A19';

@@ -18,7 +18,7 @@ import { RichStickerText } from '../../design/RichStickerText';
 import {
   PlusIcon, SlidersHorizontalIcon, MicIcon, CloseIcon,
   SquarePlusIcon, SparklesIcon, ArrowUpIcon, ArrowLeftIcon
-} from '../../design/AnimatedIcons';
+, EyeIcon } from '../../design/AnimatedIcons';
 import { MockAgentEngine } from '../../mock/MockAgentEngine';
 
 export class ChatBubble {
@@ -108,6 +108,7 @@ export struct ChatTab {
   @State showSettings: boolean = false;
   @State selectedBotId: string = 'all';
   @State apiKey: string = '';
+  @State showApiKey: boolean = false;
   @State baseUrl: string = 'https://api.deepseek.com/v1';
   @State model: string = 'deepseek-chat';
   @State inputDraft: string = '';
@@ -1052,17 +1053,33 @@ export struct ChatTab {
               this.baseUrl = v;
               this.saveLlmSettings();
             })
-          TextInput({ text: this.apiKey, placeholder: 'API Key' })
-            .type(InputType.Password)
-            .fontSize(13)
-            .fontColor('#101625')
+          // API Key：普通输入框（方便粘贴）+ 右侧眼睛切换可见性
+          Row({ space: 6 }) {
+            TextInput({ text: this.apiKey, placeholder: 'API Key' })
+              .type(this.showApiKey ? InputType.Normal : InputType.Password)
+              .fontSize(13)
+              .fontColor('#101625')
+              .backgroundColor('#F5F6F8')
+              .borderRadius(10)
+              .height(38)
+              .layoutWeight(1)
+              .onChange((v: string) => {
+                this.apiKey = v;
+                this.saveLlmSettings();
+              })
+            Row() {
+              EyeIcon({ color: '#5A6472', dim: 17, on: this.showApiKey })
+            }
+            .width(34)
+            .height(38)
+            .justifyContent(FlexAlign.Center)
             .backgroundColor('#F5F6F8')
             .borderRadius(10)
-            .height(38)
-            .onChange((v: string) => {
-              this.apiKey = v;
-              this.saveLlmSettings();
+            .onClick(() => {
+              this.showApiKey = !this.showApiKey;
             })
+          }
+          .width('100%')
           TextInput({ text: this.model, placeholder: 'Model' })
             .fontSize(13)
             .fontColor('#101625')
