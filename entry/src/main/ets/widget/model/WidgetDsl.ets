@@ -148,6 +148,10 @@ export interface JournalItem {
   group: string; // 'plan' | 'later' | 'done'（done 组仅在底部已办汇总中展示）
 }
 
+/**
+ * 手帐默认事项。注意：这仅是「未提供任何事项时的兜底占位」，
+ * LLM 建手帐卡时应根据用户输入生成真实事项，而非依赖这套示例。
+ */
 export function defaultJournalItemsJson(): string {
   const list: JournalItem[] = [
     { id: 'j_done_0', label: '做完幻灯片', icon: 'note', done: true, time: '', group: 'done' },

@@ -215,24 +215,10 @@ export class WidgetRepository {
       targetId = `w_journal_${Date.now().toString(36)}`;
     }
     if (targetId.length === 0) {
-      // 从系统卡片图库直接添加时不带业务参数：优先绑定与容器尺寸匹配的已有卡片，保证上屏即真实数据且模板适配尺寸
-      const wantWide = template === 'trend_bars' || template === 'brief_insight';
-      const existing = await this.listWidgets();
-      let chosen = '';
-      for (let i = 0; i < existing.length; i++) {
-        const isWide = existing[i].size === '2x4';
-        if (isWide === wantWide) {
-          chosen = existing[i].widgetId;
-          break;
-        }
-      }
-      if (chosen.length > 0) {
-        targetId = chosen;
-      } else if (existing.length > 0) {
-        targetId = existing[0].widgetId;
-      } else {
-        targetId = `demo_${template}`;
-      }
+      // 从系统卡片图库直接添加时不带业务参数：**新建独立卡片**，
+      // 不复用已有 widget——否则多张桌面容器会绑到同一张卡，与「已上屏」列表对不上。
+      // 用户后续可在 App 内对每张桌面卡独立编辑/换绑。
+      targetId = `w_form_${Date.now().toString(36)}_${Math.floor(Math.random() * 1000)}`;
     }
     await store.executeSql(
       `INSERT OR REPLACE INTO ${TABLE_FORM_MAP} (form_id, widget_id, updated_at) VALUES (?, ?, ?)`,

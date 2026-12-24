@@ -1156,12 +1156,8 @@ export struct ChatTab {
         .width('100%')
         .alignItems(HorizontalAlign.Center)
 
-        Row({ space: 5 }) {
-          Circle().width(6).height(6).fill('#101625')
-          Circle().width(6).height(6).fill('#D6D3D1')
-          Circle().width(6).height(6).fill('#D6D3D1')
-        }
-        .margin({ top: 24, bottom: 20 })
+        // 单张卡片预览，无需轮播锚点
+        Blank().height(8)
 
         PinToDesktopButton({
           widgetId: w.widgetId,

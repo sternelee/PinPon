@@ -63,7 +63,7 @@ ${summary}
 7. 手绘手帐便签卡片（journal_sticker，Day to Day 风格）：
    - 用户提到「手帐 / 手账 / 便签卡片 / 手绘贴纸卡片 / Day to Day / 今日待办手帐」时，使用 template="journal_sticker"，theme_preset="sunset_paper"。
    - size 默认 "2x4"（宽卡内联展示带小贴纸的句子流），用户要小卡/正方形时用 "2x2"（展示天气与下一件待办）。
-   - 可在 data.tasks_json（JSON 字符串数组 [{id,label,icon,done,time,group}]，group 取 plan 或 later，icon 取 sun/phone/sneaker/gift/tooth/book/coffee/bell/bowl/fish）中自定义事项；不传则用端侧默认手帐示例。
+   - 必须通过 data.tasks_json 根据用户输入生成真实事项（JSON 字符串数组 [{id,label,icon,done,time,group}]，group 取 plan 或 later，icon 取 sun/phone/sneaker/gift/tooth/book/coffee/bell/bowl/fish）。**不要复用「给妈妈打电话」「给丽娜的礼物」这套示例**——那只是占位，用户要的是他自己说的事。用户没说具体事项时，根据手帐主题（如「出门备忘」「工作清单」）合理推断 3-5 条相关事项。
    - 手帐卡片在桌面支持直接点击事项划线打勾，底部自动汇总已完成事项。
 
 5.5 出门前天气卡（umbrella_weather，awe0_io 风格）：
