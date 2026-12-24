@@ -17,7 +17,7 @@ import { personaThemeOf, PERSONA_THEMES, PersonaTheme, QuickChip } from '../../d
 import { PinMascot, MiniBotFace } from '../../design/PinMascot';
 import { RichStickerText } from '../../design/RichStickerText';
 import {
-  PlusIcon, SlidersHorizontalIcon, MicIcon, CloseIcon,
+  PlusIcon, SlidersHorizontalIcon, CloseIcon,
   SquarePlusIcon, SparklesIcon, ArrowUpIcon, ArrowLeftIcon
 , EyeIcon } from '../../design/AnimatedIcons';
 import { MockAgentEngine } from '../../mock/MockAgentEngine';
@@ -891,12 +891,7 @@ export struct ChatTab {
       // 非紧凑态：第二行左侧麦克风 + 右侧黑色圆发送按钮
       if (!(this.composerFocused || this.screenMode === 'chat')) {
         Row() {
-          Row() {
-            MicIcon({ color: '#6E7686', dim: 19, strokeW: 2 })
-          }
-          .width(34)
-          .height(34)
-          .justifyContent(FlexAlign.Center)
+          // 语音输入按钮已移除（系统输入法已支持语音输入）
           Blank()
           Row() {
             ArrowUpIcon({ color: '#FFFFFF', dim: 18, strokeW: 2.6, trigger: this.sendTrigger })
