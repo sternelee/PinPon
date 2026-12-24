@@ -35,6 +35,7 @@ export struct CardsTab {
   @State moreTrigger: number = 0;
   @State homeTrigger: number = 0;
   @State showEditPopup: boolean = false;
+  @State showFramePicker: boolean = false;
   @State confirmDelete: boolean = false;
   @State showBotPopup: boolean = false;
   @State showHomePopup: boolean = false;
@@ -47,6 +48,16 @@ export struct CardsTab {
 
   aboutToAppear(): void {
     this.ensureTemplateDemos();
+    this.consumeFramePickerRequest();
+  }
+
+  /** 处理来自 ChatTab +号菜单的「上传照片做相框」请求 */
+  private consumeFramePickerRequest(): void {
+    const open = AppStorage.get<boolean>('pincard_open_frame_picker');
+    if (open === true) {
+      this.showFramePicker = true;
+      AppStorage.setOrCreate('pincard_open_frame_picker', false);
+    }
   }
 
   /** 组件树 DSL 演示：通勤卡（电车跑动 + 到站信息 + 带伞按钮） */
@@ -101,6 +112,7 @@ export struct CardsTab {
 
   private onActiveChange(): void {
     if (this.active) {
+      this.consumeFramePickerRequest();
       this.reload();
     }
   }
@@ -235,9 +247,6 @@ export struct CardsTab {
     AppStorage.setOrCreate('pincard_ai_edit_title', this.selected.title);
     AppStorage.setOrCreate('pincard_switch_tab', 0);
   }
-
-  /** 选照片做相框卡：依次让用户选相框样式（拍立得/海报/台历） */
-  @State showFramePicker: boolean = false;
 
   private createPhotoFrame(): void {
     this.showFramePicker = true;
@@ -448,6 +457,7 @@ export struct CardsTab {
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
         .backgroundColor('rgba(0,0,0,0.35)')
+        .zIndex(80)
         .onClick(() => {
           this.showFramePicker = false;
         })

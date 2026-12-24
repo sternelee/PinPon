@@ -7,6 +7,7 @@ import { ChatMessage, LlmConfig, OpenAiToolClient } from '../../ai/llm/OpenAiToo
 import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
+import { pickPhotoAndCreateFrame } from '../../widget/data/PhotoFrameService';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetDsl , createDefaultWidget } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
@@ -100,6 +101,7 @@ export struct ChatTab {
   @State thinking: boolean = false;
   @State thinkingTool: string = '';
   @State plusTrigger: number = 0;
+  @State showPlusMenu: boolean = false;
   @State sendTrigger: number = 0;
   @State newChatTrigger: number = 0;
   @State settingsTrigger: number = 0;
@@ -690,6 +692,15 @@ export struct ChatTab {
     return tail.replace(/\n+/g, ' ').trim();
   }
 
+  /** +号按钮：调系统相册选图片做相框卡，完成后跳转到 Widgets 查看 */
+  private async pickPhotoForFrame(): Promise<void> {
+    const id = await pickPhotoAndCreateFrame(this.ctx() as common.UIAbilityContext, 'polaroid');
+    if (id.length > 0) {
+      // 选图成功，跳转到 Widgets 页查看新相框卡
+      AppStorage.setOrCreate('pincard_switch_tab', 1);
+    }
+  }
+
   private thinkingLabel(): string {
     switch (this.thinkingTool) {
       case 'create_widget':
@@ -842,7 +853,7 @@ export struct ChatTab {
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
           this.plusTrigger += 1;
-          this.send('帮我做一个新的追踪卡片');
+          this.pickPhotoForFrame();
         })
 
         TextInput({ text: this.inputDraft, placeholder: this.theme().placeholder })
@@ -1323,8 +1334,57 @@ export struct ChatTab {
       .shadow({ radius: 30, color: 'rgba(11,18,32,0.14)', offsetY: 10 })
       .zIndex(60)
     }
-    .width('100%')
-    .height('100%')
+
+    // +号功能菜单浮层（新建卡片/上传图片/快捷指令）
+    if (this.showPlusMenu) {
+      Column() {
+        Column({ space: 4 }) {
+          ForEach([
+            ['新建追踪卡片', 'card'],
+            ['上传照片做相框', 'photo'],
+            ['做个喝水卡片', 'water'],
+            ['手帐便签卡', 'journal']
+          ], (item: string[]) => {
+            Row({ space: 10 }) {
+              Text(item[0])
+                .fontSize(15)
+                .fontColor('#101625')
+            }
+            .width('100%')
+            .padding({ left: 16, top: 12, bottom: 12, right: 16 })
+            .onClick(() => {
+              this.showPlusMenu = false;
+              if (item[1] === 'card') {
+                this.send('帮我做一个新的追踪卡片');
+              } else if (item[1] === 'photo') {
+                // 上传照片做相框：跳转到 Widgets 页用相框入口
+                AppStorage.setOrCreate('pincard_switch_tab', 1);
+                AppStorage.setOrCreate('pincard_open_frame_picker', true);
+              } else if (item[1] === 'water') {
+                this.send('做个喝水卡片');
+              } else if (item[1] === 'journal') {
+                this.send('帮我做一张手帐便签卡片');
+              }
+            })
+          }, (item: string[]) => item[0])
+        }
+        .width(220)
+        .backgroundColor('#FFFFFF')
+        .borderRadius(18)
+        .padding({ top: 6, bottom: 6 })
+        .shadow({ radius: 24, color: 'rgba(11,18,32,0.18)', offsetY: 8 })
+      }
+      .width('100%')
+      .height('100%')
+      .alignItems(HorizontalAlign.Start)
+      .justifyContent(FlexAlign.End)
+      .padding({ left: 16, bottom: 120 })
+      .backgroundColor('rgba(0,0,0,0.25)')
+      .onClick(() => {
+        this.showPlusMenu = false;
+      })
+      .zIndex(70)
+    }
   }
 
   // ==================== 主构建：人格大厅（Bot 界面） 与 对话流（Chat 界面） ====================
