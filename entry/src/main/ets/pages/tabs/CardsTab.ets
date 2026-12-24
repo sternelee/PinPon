@@ -251,19 +251,25 @@ export struct CardsTab {
   private async updateFrameStyle(frame: string): Promise<void> {
     if (this.selected === null) { return; }
     const repo = WidgetRepository.getInstance(this.ctx());
-    const w = this.selected;
+    const w = this.cloneWidget(this.selected);
     w.data.photoFrame = frame;
     w.title = frame === 'poster' ? '照片海报' : (frame === 'desk_calendar' ? '照片台历' : '照片相框');
     await repo.saveWidget(w);
     this.selected = w;
   }
 
+  /** 深拷贝卡片（ArkUI @Prop 只认引用变化，改字段后必须换新对象才刷新） */
+  private cloneWidget(w: WidgetDsl): WidgetDsl {
+    return JSON.parse(JSON.stringify(w)) as WidgetDsl;
+  }
+
   /** 相框编辑：调整图片缩放 */
   private async updateImageZoom(zoom: number): Promise<void> {
     if (this.selected === null) { return; }
     const repo = WidgetRepository.getInstance(this.ctx());
-    const w = this.selected;
+    const w = this.cloneWidget(this.selected);
     w.data.imageZoom = zoom;
+    console.info('[PinCat] updateImageZoom zoom=' + zoom);
     await repo.saveWidget(w);
     this.selected = w;
   }
@@ -272,8 +278,9 @@ export struct CardsTab {
   private async updateImageFit(fit: string): Promise<void> {
     if (this.selected === null) { return; }
     const repo = WidgetRepository.getInstance(this.ctx());
-    const w = this.selected;
+    const w = this.cloneWidget(this.selected);
     w.data.imageFit = fit;
+    console.info('[PinCat] updateImageFit fit=' + fit);
     await repo.saveWidget(w);
     this.selected = w;
   }
@@ -284,9 +291,10 @@ export struct CardsTab {
     const uri = await pickPhotoUri(this.ctx() as common.UIAbilityContext);
     if (uri.length > 0) {
       const repo = WidgetRepository.getInstance(this.ctx());
-      const w = this.selected;
+      const w = this.cloneWidget(this.selected);
       w.data.photoUri = uri;
       await repo.saveWidget(w);
+      this.selected = null;
       this.selected = w;
     }
   }
@@ -341,14 +349,14 @@ export struct CardsTab {
             this.selected = null;
           })
 
-          Text(w.title)
+          Text(this.selected!.title)
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .fontColor(PinTokens.textPrimary)
           Blank()
 
           Row() {
-            BotCharacter({ botId: w.botId, dim: 30 })
+            BotCharacter({ botId: this.selected!.botId, dim: 30 })
           }
           .width(36).height(36)
           .justifyContent(FlexAlign.Center)
@@ -363,7 +371,7 @@ export struct CardsTab {
           }
           .width(40).height(40)
           .justifyContent(FlexAlign.Center)
-          .bindMenu(this.moreMenu(w))
+          .bindMenu(this.moreMenu(this.selected!))
           .onTouch((event: TouchEvent) => {
             if (event.type === TouchType.Down) {
               this.moreTrigger += 1;
@@ -376,10 +384,10 @@ export struct CardsTab {
         // 居中大卡片 + + Add 1
         Column({ space: 22 }) {
           Column() {
-            WidgetPreview({ dsl: w, compact: false, showPinHint: false })
+            WidgetPreview({ dsl: this.selected!, compact: false, showPinHint: false })
           }
           .id('pincard_detail_preview')
-          .width(w.template === 'journal_sticker' ? '88%' : '72%')
+          .width(this.selected!.template === 'journal_sticker' ? '88%' : '72%')
 
           Row({ space: 8 }) {
             PlusIcon({ color: PinTokens.textPrimary, dim: 18, strokeW: 2.2, trigger: this.plusTrigger })
