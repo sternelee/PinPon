@@ -539,23 +539,14 @@ export struct ChatTab {
             .fontColor(this.selectedBotId === p.id ? '#FFFFFF' : 'rgba(255,255,255,0.55)')
             .maxLines(1)
         }
-        .width(this.selectedBotId === p.id ? 66 : 50)
-        .height(this.selectedBotId === p.id ? 56 : 46)
+        .width(52)
+        .height(48)
         .justifyContent(FlexAlign.Center)
-        // 选中项：比 Dock 主体更宽更高、向左鼓出 12vp 的实体深色胶囊，形成明显缩腰过渡
-        .margin({
-          left: this.selectedBotId === p.id ? -14 : 4,
-          right: this.selectedBotId === p.id ? -2 : 4,
-          top: this.selectedBotId === p.id ? 2 : 1,
-          bottom: this.selectedBotId === p.id ? 2 : 1
-        })
-        .borderRadius(this.selectedBotId === p.id ? 28 : 22)
-        .backgroundColor(this.selectedBotId === p.id ? '#141B28' : 'rgba(255,255,255,0)')
-        .border(this.selectedBotId === p.id ? { width: 1, color: 'rgba(255,255,255,0.16)' } : { width: 0, color: 'rgba(0,0,0,0)' })
-        .shadow(this.selectedBotId === p.id
-          ? { radius: 16, color: 'rgba(5,10,20,0.45)', offsetX: -3, offsetY: 4 }
-          : { radius: 0, color: 'rgba(0,0,0,0)', offsetX: 0, offsetY: 0 })
-        .animation({ duration: 300, curve: Curve.EaseOut })
+        // 选中项向左微凸 6vp，左右圆角胶囊；未选中不凸出
+        .margin({ left: this.selectedBotId === p.id ? -4 : 0, right: 2 })
+        .borderRadius(24)
+        .backgroundColor(this.selectedBotId === p.id ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0)')
+        .animation({ duration: 260, curve: Curve.EaseInOut })
         .onClick(() => {
           this.switchBot(p.id);
         })
