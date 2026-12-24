@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
+import { http } from '@kit.NetworkKit';
 import { inputMethod } from '@kit.IMEKit';
 import { ChatMessage, LlmConfig, OpenAiToolClient } from '../../ai/llm/OpenAiToolClient';
 import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
@@ -109,6 +110,9 @@ export struct ChatTab {
   @State selectedBotId: string = 'all';
   @State apiKey: string = '';
   @State showApiKey: boolean = false;
+  @State testingConn: boolean = false;
+  @State connTestResult: string = '';
+  @State connTestOk: boolean = false;
   @State baseUrl: string = 'https://api.deepseek.com/v1';
   @State model: string = 'deepseek-chat';
   @State inputDraft: string = '';
@@ -257,6 +261,73 @@ export struct ChatTab {
     } catch (e) {
       // ignore
     }
+  }
+
+  /** 测试 AI 连接：向 /models 发一次轻量 GET，验证 Base URL/Key/Model 是否可用 */
+  private testConnection(): void {
+    if (this.testingConn) {
+      return;
+    }
+    this.testingConn = true;
+    this.connTestResult = '';
+    const base = this.baseUrl.trim().replace(/\/+$/, '');
+    const url = base.endsWith('/v1') ? `${base}/models` : `${base}/v1/models`;
+    const req = http.createHttp();
+    const timeout = setTimeout(() => {
+      this.testingConn = false;
+      this.connTestOk = false;
+      this.connTestResult = '连接超时，检查 Base URL 与网络';
+      try {
+        req.destroy();
+      } catch (ignore) {
+        // ignore
+      }
+    }, 12000);
+    req.request(url, {
+      method: http.RequestMethod.GET,
+      header: { 'Authorization': `Bearer ${this.apiKey.trim()}`, 'Content-Type': 'application/json' },
+      connectTimeout: 10000,
+      readTimeout: 10000
+    }).then((res) => {
+      clearTimeout(timeout);
+      this.testingConn = false;
+      if (res.responseCode === 200) {
+        // 尝试校验 model 是否在列表里
+        let modelFound = false;
+        try {
+          const body = JSON.parse(res.result as string) as Record<string, Object>;
+          const data = body['data'] as Object[];
+          if (Array.isArray(data)) {
+            for (let i = 0; i < data.length; i++) {
+              const m = data[i] as Record<string, Object>;
+              if (m['id'] === this.model.trim()) {
+                modelFound = true;
+                break;
+              }
+            }
+          }
+        } catch (ignore) {
+          // 解析失败也算连接成功
+        }
+        this.connTestOk = true;
+        this.connTestResult = modelFound
+          ? `连接成功，已找到模型 ${this.model.trim()}`
+          : '连接成功（模型名未在列表确认，可直接对话验证）';
+      } else if (res.responseCode === 401 || res.responseCode === 403) {
+        this.connTestOk = false;
+        this.connTestResult = `密钥无效（${res.responseCode}），检查 API Key`;
+      } else {
+        this.connTestOk = false;
+        this.connTestResult = `服务返回 ${res.responseCode}，检查 Base URL`;
+      }
+      req.destroy();
+    }).catch((err: Error) => {
+      clearTimeout(timeout);
+      this.testingConn = false;
+      this.connTestOk = false;
+      this.connTestResult = '网络错误，检查 Base URL 与网络连接';
+      req.destroy();
+    });
   }
 
   private dismissKeyboard(): void {
@@ -1090,6 +1161,35 @@ export struct ChatTab {
               this.model = v;
               this.saveLlmSettings();
             })
+
+          // 测试连接按钮 + 结果反馈
+          Row({ space: 8 }) {
+            Text(this.testingConn ? '测试中…' : '测试连接')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#FFFFFF')
+              .backgroundColor(this.testingConn ? '#9AA5B5' : '#4BA3FF')
+              .borderRadius(10)
+              .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+              .onClick(() => {
+                this.testConnection();
+              })
+            if (this.connTestResult.length > 0) {
+              Text(this.connTestOk ? '✓' : '✗')
+                .fontSize(14)
+                .fontColor(this.connTestOk ? '#34A853' : '#E8623A')
+            }
+          }
+          .width('100%')
+          .margin({ top: 4 })
+
+          if (this.connTestResult.length > 0) {
+            Text(this.connTestResult)
+              .fontSize(11)
+              .lineHeight(16)
+              .fontColor(this.connTestOk ? '#34A853' : '#E8623A')
+              .width('100%')
+          }
         } else {
           Text('当前使用本地模拟脚本，无需 Key 即可体验建卡、打卡与提醒。')
             .fontSize(12)
