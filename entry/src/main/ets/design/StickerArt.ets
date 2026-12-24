@@ -86,7 +86,8 @@ export const STICKER_NAMES: string[] = [
   // PinCat 扩展品类（pi-bunny 中原本降级 emoji 的也画成同款矢量贴纸）
   'cat', 'fish', 'bowl', 'paw', 'rain', 'cloud', 'moon', 'spark',
   'flower', 'flame', 'leaf', 'clock', 'sleep', 'umbrella',
-  'train', 'duck', 'washer', 'lamp', 'onigiri'
+  'train', 'duck', 'washer', 'lamp', 'onigiri',
+  'car_key', 'id_card', 'power_bank', 'watch', 'glasses', 'earbuds', 'bottle', 'wallet', 'key', 'phone_flat'
 ];
 
 export function isStickerKey(name: string): boolean {
@@ -214,6 +215,27 @@ const SYNONYMS: Map<string, string> = new Map<string, string>([
 ]);
 
 /** emoji 字符 → 手绘贴纸 key（用户或模型直接输出 emoji 时映射成矢量贴纸） */
+// 出门物品同义词
+const OBJECT_SYNONYMS: Array<[string, string]> = [
+  ['car_key', 'car_key'], ['carkey', 'car_key'], ['车钥匙', 'car_key'],
+  ['id_card', 'id_card'], ['idcard', 'id_card'], ['id', 'id_card'], ['身份证', 'id_card'], ['证件', 'id_card'],
+  ['power_bank', 'power_bank'], ['powerbank', 'power_bank'], ['charger', 'power_bank'], ['充电宝', 'power_bank'], ['移动电源', 'power_bank'],
+  ['watch', 'watch'], ['手表', 'watch'], ['智能手表', 'watch'],
+  ['glasses', 'glasses'], ['眼镜', 'glasses'], ['墨镜', 'glasses'],
+  ['earbuds', 'earbuds'], ['耳机', 'earbuds'], ['airpods', 'earbuds'],
+  ['bottle', 'bottle'], ['水杯', 'bottle'], ['水瓶', 'bottle'], ['水壶', 'bottle'],
+  ['wallet', 'wallet'], ['钱包', 'wallet'], ['皮夹', 'wallet'],
+  ['key', 'key'], ['钥匙', 'key'],
+  ['phone_flat', 'phone_flat'], ['手机', 'phone_flat'], ['phone', 'phone_flat']
+];
+const OBJECT_EMOJI: Array<[string, string]> = [
+  ['🔑', 'key'], ['🚗', 'car_key'], ['🪪', 'id_card'], ['🔋', 'power_bank'],
+  ['⌚', 'watch'], ['👓', 'glasses'], ['🕶️', 'glasses'], ['🎧', 'earbuds'],
+  ['🍼', 'bottle'], ['👛', 'wallet'], ['📱', 'phone_flat']
+];
+for (let i = 0; i < OBJECT_SYNONYMS.length; i++) {
+  SYNONYMS.set(OBJECT_SYNONYMS[i][0], OBJECT_SYNONYMS[i][1]);
+}
 const EMOJI_TO_KEY: Map<string, string> = new Map<string, string>([
   ["☀️", "sun"],
   ["☀", "sun"],
@@ -346,6 +368,10 @@ const EMOJI_TO_KEY: Map<string, string> = new Map<string, string>([
 ]);
 
 /** 名称（同义词、:sticker[...] 指令或 emoji 字符）解析成具体的贴纸 key；不认识的返回 null */
+for (let i = 0; i < OBJECT_EMOJI.length; i++) {
+  EMOJI_TO_KEY.set(OBJECT_EMOJI[i][0], OBJECT_EMOJI[i][1]);
+}
+
 export function resolveStickerKey(name: string): string | null {
   let s = (name || '').trim();
   if (s.length === 0) {
@@ -1149,6 +1175,330 @@ function drawKey(cx: Cx, key: string): void {
         cx.lineTo(7.4, 18.4);
         cx.closePath();
       }, '#3E5C4B', '#263D31', 1.2);
+      break;
+
+
+    case 'car_key':
+      // 钥匙头（圆角矩形）
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(6.4, 4.0);
+        cx.lineTo(17.6, 4.0);
+        cx.quadraticCurveTo(20.0, 4.0, 20.0, 6.4);
+        cx.lineTo(20.0, 11.2);
+        cx.quadraticCurveTo(20.0, 13.6, 17.6, 13.6);
+        cx.lineTo(6.4, 13.6);
+        cx.quadraticCurveTo(4.0, 13.6, 4.0, 11.2);
+        cx.lineTo(4.0, 6.4);
+        cx.quadraticCurveTo(4.0, 4.0, 6.4, 4.0);
+        cx.closePath();
+      }, '#4A5568', '#2B3442', 1.6);
+      // 车钥匙按键（两个圆点）
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(8.6, 8.8, 1.5, 1.5, 0, 0, Math.PI * 2); cx.closePath(); }, '#9AA5B5', '#5B6472', 0.9);
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(14.4, 8.8, 1.5, 1.5, 0, 0, Math.PI * 2); cx.closePath(); }, '#9AA5B5', '#5B6472', 0.9);
+      // 钥匙齿
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(10.4, 13.6);
+        cx.lineTo(10.4, 19.6);
+        cx.lineTo(13.6, 19.6);
+        cx.lineTo(13.6, 13.6);
+        cx.closePath();
+      }, '#C9D6E2', '#6E7F92', 1.4);
+      stroke(cx, () => {
+        cx.beginPath();
+        cx.moveTo(13.6, 16.4); cx.lineTo(15.6, 16.4);
+        cx.moveTo(13.6, 18.4); cx.lineTo(15.2, 18.4);
+      }, '#6E7F92', 1.1);
+      break;
+
+    case 'id_card':
+      // 卡片
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(4.0, 5.6);
+        cx.lineTo(20.0, 5.6);
+        cx.quadraticCurveTo(21.2, 5.6, 21.2, 6.8);
+        cx.lineTo(21.2, 17.2);
+        cx.quadraticCurveTo(21.2, 18.4, 20.0, 18.4);
+        cx.lineTo(4.0, 18.4);
+        cx.quadraticCurveTo(2.8, 18.4, 2.8, 17.2);
+        cx.lineTo(2.8, 6.8);
+        cx.quadraticCurveTo(2.8, 5.6, 4.0, 5.6);
+        cx.closePath();
+      }, '#EAF2FB', '#7FA3CC', 1.6);
+      // 头像（圆 + 肩）
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(8.0, 10.2, 2.1, 2.1, 0, 0, Math.PI * 2); cx.closePath(); }, '#B9CFE8', '#7FA3CC', 1.1);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(4.8, 16.4);
+        cx.quadraticCurveTo(8.0, 12.4, 11.2, 16.4);
+        cx.closePath();
+      }, '#B9CFE8', '#7FA3CC', 1.1);
+      // 文字行
+      stroke(cx, () => {
+        cx.beginPath();
+        cx.moveTo(13.6, 9.4); cx.lineTo(18.6, 9.4);
+        cx.moveTo(13.6, 12.0); cx.lineTo(18.6, 12.0);
+        cx.moveTo(13.6, 14.6); cx.lineTo(16.8, 14.6);
+      }, '#7FA3CC', 1.2);
+      break;
+
+    case 'power_bank':
+      // 机身
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(6.4, 3.6);
+        cx.lineTo(17.6, 3.6);
+        cx.quadraticCurveTo(19.6, 3.6, 19.6, 5.6);
+        cx.lineTo(19.6, 18.4);
+        cx.quadraticCurveTo(19.6, 20.4, 17.6, 20.4);
+        cx.lineTo(6.4, 20.4);
+        cx.quadraticCurveTo(4.4, 20.4, 4.4, 18.4);
+        cx.lineTo(4.4, 5.6);
+        cx.quadraticCurveTo(4.4, 3.6, 6.4, 3.6);
+        cx.closePath();
+      }, '#5B6472', '#333B47', 1.6);
+      // 电量格
+      for (let i = 0; i < 3; i++) {
+        sketch(cx, () => {
+          cx.beginPath();
+          cx.rect(7.2, 6.0 + i * 2.0, 2.4, 1.2);
+          cx.closePath();
+        }, '#7CFC9A', '#4CAF6A', 0.7);
+      }
+      // 闪电标
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12.8, 12.0);
+        cx.lineTo(10.4, 16.4);
+        cx.lineTo(12.4, 16.4);
+        cx.lineTo(11.2, 19.6);
+        cx.lineTo(14.4, 14.8);
+        cx.lineTo(12.4, 14.8);
+        cx.closePath();
+      }, '#FFD94D', '#D9A812', 1.0);
+      break;
+
+    case 'watch':
+      // 表带
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(9.2, 1.8, 5.6, 5.0);
+        cx.closePath();
+      }, '#8A96A5', '#5B6472', 1.3);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(9.2, 17.2, 5.6, 5.0);
+        cx.closePath();
+      }, '#8A96A5', '#5B6472', 1.3);
+      // 表盘
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(7.2, 6.4);
+        cx.lineTo(16.8, 6.4);
+        cx.quadraticCurveTo(18.8, 6.4, 18.8, 8.4);
+        cx.lineTo(18.8, 15.6);
+        cx.quadraticCurveTo(18.8, 17.6, 16.8, 17.6);
+        cx.lineTo(7.2, 17.6);
+        cx.quadraticCurveTo(5.2, 17.6, 5.2, 15.6);
+        cx.lineTo(5.2, 8.4);
+        cx.quadraticCurveTo(5.2, 6.4, 7.2, 6.4);
+        cx.closePath();
+      }, '#2B3442', '#141B28', 1.6);
+      // 屏幕
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(7.4, 8.6, 9.2, 6.8);
+        cx.closePath();
+      }, '#7FB3E8', '#4A7FB5', 0.9);
+      // 时间
+      stroke(cx, () => {
+        cx.beginPath();
+        cx.moveTo(12, 10.0); cx.lineTo(12, 12.0); cx.lineTo(13.8, 12.8);
+      }, '#FFFFFF', 1.2);
+      break;
+
+    case 'glasses':
+      // 左镜片
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(3.2, 9.6);
+        cx.lineTo(9.6, 9.6);
+        cx.quadraticCurveTo(10.4, 9.6, 10.4, 10.8);
+        cx.lineTo(10.0, 15.2);
+        cx.quadraticCurveTo(9.6, 17.6, 6.4, 17.6);
+        cx.quadraticCurveTo(3.2, 17.6, 2.8, 15.2);
+        cx.closePath();
+      }, '#BFE3F5', '#4A7FB5', 1.5);
+      // 右镜片
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(14.4, 9.6);
+        cx.lineTo(20.8, 9.6);
+        cx.lineTo(21.2, 15.2);
+        cx.quadraticCurveTo(20.8, 17.6, 17.6, 17.6);
+        cx.quadraticCurveTo(14.4, 17.6, 14.0, 15.2);
+        cx.lineTo(13.6, 10.8);
+        cx.quadraticCurveTo(13.6, 9.6, 14.4, 9.6);
+        cx.closePath();
+      }, '#BFE3F5', '#4A7FB5', 1.5);
+      // 鼻梁 + 镜腿
+      stroke(cx, () => {
+        cx.beginPath();
+        cx.moveTo(10.4, 10.4); cx.quadraticCurveTo(12, 9.2, 13.6, 10.4);
+        cx.moveTo(3.2, 9.6); cx.lineTo(1.6, 7.6);
+        cx.moveTo(20.8, 9.6); cx.lineTo(22.4, 7.6);
+      }, '#4A7FB5', 1.4);
+      break;
+
+    case 'earbuds':
+      // 左耳机
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(7.6, 9.2, 3.2, 3.6, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#F2F5F8', '#8A96A5', 1.5);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(7.6, 12.4);
+        cx.lineTo(7.6, 18.4);
+        cx.quadraticCurveTo(7.6, 20.0, 6.0, 20.0);
+        cx.quadraticCurveTo(4.8, 20.0, 4.8, 18.4);
+        cx.lineTo(4.8, 12.4);
+        cx.closePath();
+      }, '#F2F5F8', '#8A96A5', 1.5);
+      // 右耳机
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(16.4, 9.2, 3.2, 3.6, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#F2F5F8', '#8A96A5', 1.5);
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(16.4, 12.4);
+        cx.lineTo(16.4, 18.4);
+        cx.quadraticCurveTo(16.4, 20.0, 18.0, 20.0);
+        cx.quadraticCurveTo(19.2, 20.0, 19.2, 18.4);
+        cx.lineTo(19.2, 12.4);
+        cx.closePath();
+      }, '#F2F5F8', '#8A96A5', 1.5);
+      // 出音孔
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(7.6, 9.2, 1.3, 1.3, 0, 0, Math.PI * 2); cx.closePath(); }, '#5B6472', '#333B47', 0.7);
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(16.4, 9.2, 1.3, 1.3, 0, 0, Math.PI * 2); cx.closePath(); }, '#5B6472', '#333B47', 0.7);
+      break;
+
+    case 'bottle':
+      // 瓶盖
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(9.6, 2.4, 4.8, 2.4);
+        cx.closePath();
+      }, '#7BAF8E', '#4A7A5C', 1.3);
+      // 瓶身
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(8.4, 4.8);
+        cx.lineTo(15.6, 4.8);
+        cx.lineTo(16.4, 8.0);
+        cx.lineTo(16.4, 19.2);
+        cx.quadraticCurveTo(16.4, 20.8, 14.4, 20.8);
+        cx.lineTo(9.6, 20.8);
+        cx.quadraticCurveTo(7.6, 20.8, 7.6, 19.2);
+        cx.lineTo(7.6, 8.0);
+        cx.closePath();
+      }, '#A8DCF5', '#5B9BC4', 1.5);
+      // 水位线
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(7.6, 12.0);
+        cx.quadraticCurveTo(10.0, 11.2, 12.0, 12.0);
+        cx.quadraticCurveTo(14.0, 12.8, 16.4, 12.0);
+        cx.lineTo(16.4, 19.2);
+        cx.quadraticCurveTo(16.4, 20.8, 14.4, 20.8);
+        cx.lineTo(9.6, 20.8);
+        cx.quadraticCurveTo(7.6, 20.8, 7.6, 19.2);
+        cx.closePath();
+      }, '#6FB8DF', '#4A8AB0', 1.1);
+      break;
+
+    case 'wallet':
+      // 钱包体
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(4.0, 6.4);
+        cx.lineTo(20.0, 6.4);
+        cx.quadraticCurveTo(21.2, 6.4, 21.2, 7.6);
+        cx.lineTo(21.2, 17.6);
+        cx.quadraticCurveTo(21.2, 18.8, 20.0, 18.8);
+        cx.lineTo(4.0, 18.8);
+        cx.quadraticCurveTo(2.8, 18.8, 2.8, 17.6);
+        cx.lineTo(2.8, 7.6);
+        cx.quadraticCurveTo(2.8, 6.4, 4.0, 6.4);
+        cx.closePath();
+      }, '#C89B6E', '#8F6A42', 1.6);
+      // 翻盖
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(2.8, 9.6);
+        cx.lineTo(21.2, 9.6);
+        cx.lineTo(21.2, 7.6);
+        cx.quadraticCurveTo(21.2, 6.4, 20.0, 6.4);
+        cx.lineTo(4.0, 6.4);
+        cx.quadraticCurveTo(2.8, 6.4, 2.8, 7.6);
+        cx.closePath();
+      }, '#D9B58A', '#8F6A42', 1.2);
+      // 按扣
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(16.4, 13.2, 1.6, 1.6, 0, 0, Math.PI * 2); cx.closePath(); }, '#F5E6C8', '#8F6A42', 1.1);
+      break;
+
+    case 'key':
+      // 钥匙环
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.ellipse(8.0, 8.0, 4.4, 4.4, 0, 0, Math.PI * 2);
+        cx.closePath();
+      }, '#FFD94D', '#D9A812', 1.6);
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(8.0, 8.0, 2.0, 2.0, 0, 0, Math.PI * 2); cx.closePath(); }, '#FFF3D6', '#D9A812', 1.0);
+      // 钥匙杆 + 齿
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(10.8, 10.8);
+        cx.lineTo(19.6, 19.6);
+        cx.lineTo(21.2, 18.0);
+        cx.lineTo(19.6, 16.4);
+        cx.lineTo(18.4, 17.6);
+        cx.lineTo(16.8, 16.0);
+        cx.lineTo(18.0, 14.8);
+        cx.lineTo(16.4, 13.2);
+        cx.lineTo(12.4, 12.4);
+        cx.closePath();
+      }, '#FFD94D', '#D9A812', 1.4);
+      break;
+
+    case 'phone_flat':
+      // 机身
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.moveTo(7.2, 2.8);
+        cx.lineTo(16.8, 2.8);
+        cx.quadraticCurveTo(18.4, 2.8, 18.4, 4.4);
+        cx.lineTo(18.4, 19.6);
+        cx.quadraticCurveTo(18.4, 21.2, 16.8, 21.2);
+        cx.lineTo(7.2, 21.2);
+        cx.quadraticCurveTo(5.6, 21.2, 5.6, 19.6);
+        cx.lineTo(5.6, 4.4);
+        cx.quadraticCurveTo(5.6, 2.8, 7.2, 2.8);
+        cx.closePath();
+      }, '#4A5568', '#2B3442', 1.6);
+      // 屏幕
+      sketch(cx, () => {
+        cx.beginPath();
+        cx.rect(7.4, 5.4, 9.2, 12.4);
+        cx.closePath();
+      }, '#BFE3F5', '#7FA3CC', 1.0);
+      // Home 键
+      sketch(cx, () => { cx.beginPath(); cx.ellipse(12, 19.4, 1.2, 1.2, 0, 0, Math.PI * 2); cx.closePath(); }, '#9AA5B5', '#5B6472', 0.8);
       break;
 
     case 'umbrella':
