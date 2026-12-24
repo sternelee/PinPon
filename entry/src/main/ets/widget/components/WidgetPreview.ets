@@ -84,7 +84,6 @@ export struct WidgetPreview {
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
-      .hitTestBehavior(this.compact ? HitTestMode.None : HitTestMode.Default)
     } else if (this.dsl !== null) {
       Column() {
         // 标题行（带手绘贴纸，与桌面卡片完全一致）

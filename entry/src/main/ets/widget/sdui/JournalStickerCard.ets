@@ -267,11 +267,9 @@ export struct JournalStickerCard {
           type: it.done ? TextDecorationType.LineThrough : TextDecorationType.None,
           color: this.cDone()
         })
-        .onClick(() => {
-          if (this.interactive) {
-            this.handleToggle(it.id);
-          }
-        })
+        .onClick(this.interactive ? () => {
+          this.handleToggle(it.id);
+        } : undefined)
       Span(idx === this.bodyTasks(group).length - 1 ? '。' : '、')
         .fontSize(16)
         .fontWeight(FontWeight.Bold)
@@ -347,12 +345,11 @@ export struct JournalStickerCard {
     .padding({ left: 16, right: 14, top: 14, bottom: 14 })
     .alignItems(HorizontalAlign.Start)
     .clip(true)
-    .hitTestBehavior(this.interactive ? HitTestMode.Default : HitTestMode.Transparent)
-    .onClick(() => {
-      if (this.interactive) {
+    .onClick(this.interactive
+      ? () => {
         const targetId = this.focusTask() !== null ? this.focusTask()!.id : '';
         this.handleToggle(targetId);
       }
-    })
+      : undefined)
   }
 }
