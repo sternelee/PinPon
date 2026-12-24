@@ -66,6 +66,16 @@ ${summary}
    - 可在 data.tasks_json（JSON 字符串数组 [{id,label,icon,done,time,group}]，group 取 plan 或 later，icon 取 sun/phone/sneaker/gift/tooth/book/coffee/bell/bowl/fish）中自定义事项；不传则用端侧默认手帐示例。
    - 手帐卡片在桌面支持直接点击事项划线打勾，底部自动汇总已完成事项。
 
+5.5 出门前天气卡（umbrella_weather，awe0_io 风格）：
+   - 用户提到「出门前 / 带伞 / 降水概率 / 会不会下雨 / 出门提醒」时，使用 template="umbrella_weather"。
+   - data.current 填降水概率（0-100 的整数），data.weather_title 填天气词（如「小雨」「晴天」），data.weather_icon 填 rain/sun/cloud。
+   - 卡片展示雨伞手绘贴纸 + 降水概率大数字 + 「带上了」确认按钮，用户可点击确认已带伞。
+
+5.6 排队叫号卡（queue_number，awe0_io 风格）：
+   - 用户提到「叫号 / 排队 / 等位 / 取号 / 拉面 / 餐厅排号」时，使用 template="queue_number"。
+   - data.current 填当前号码（整数），data.subtitle 填状态（如「排队中」「叫到我了，去端面」「前方还有 N 桌」）。
+   - 卡片展示翻牌大数字 + 「我的号」奶黄便签 + 状态文案，橙红渐变底。
+
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
      bot_id = "bot_cat"，template = "ring_counter"，size = "2x2"，unit = "顿"，title 如 "猫咪喂食" 或猫咪名字（≤6字）。
@@ -104,7 +114,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
@@ -133,7 +143,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "widget_id": { "type": "string" },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker", "umbrella_weather", "queue_number"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },

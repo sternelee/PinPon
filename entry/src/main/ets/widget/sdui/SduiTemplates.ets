@@ -467,6 +467,171 @@ export struct BriefInsightCard {
   }
 }
 
+
+/**
+ * 出门前天气卡（参考 awe0_io「在日本的一天」）：雨伞插画 + 降水概率 + 带伞确认。
+ */
+@Component
+export struct UmbrellaWeatherCard {
+  @Prop title: string = '出门前';
+  @Prop current: number = 80;        // 降水概率 %
+  @Prop weatherTitle: string = '小雨';
+  @Prop weatherIcon: string = 'rain';
+  @Prop subtitle: string = '';       // 确认状态（如「带上了」）
+  @Prop accentColor: string = '#F7C948';
+  @State brought: boolean = false;
+
+  build() {
+    Column({ space: 0 }) {
+      // 顶部：标题 + 时间
+      Row() {
+        Text(this.title)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#4A5768')
+        Blank()
+        Text('07:30')
+          .fontSize(11)
+          .fontColor('#8A93A3')
+      }
+      .width('100%')
+
+      // 中部：雨伞插画 + 降水概率
+      Row({ space: 8 }) {
+        // 雨伞（手绘贴纸，大尺寸的 umbrella）
+        Column() {
+          StickerGlyph({ stickerKey: 'umbrella', dim: 64 })
+        }
+        .width(76)
+        .height(76)
+        .justifyContent(FlexAlign.Center)
+
+        Column({ space: 0 }) {
+          Text(`${this.current}%`)
+            .fontSize(34)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#2B3442')
+          Text('降水概率')
+            .fontSize(11)
+            .fontColor('#7A8494')
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .margin({ top: 6 })
+
+      // 底部：天气词 + 带伞确认按钮
+      Row() {
+        Text(this.weatherTitle)
+          .fontSize(12)
+          .fontColor('#4A5768')
+          .layoutWeight(1)
+        Text(this.brought || this.subtitle === '带上了' ? '带上了 ✓' : '带上了')
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFFFFF')
+          .backgroundColor(this.brought || this.subtitle === '带上了' ? '#34A853' : '#7BAF8E')
+          .borderRadius(14)
+          .padding({ left: 12, right: 12, top: 5, bottom: 5 })
+          .onClick(() => {
+            this.brought = !this.brought;
+          })
+      }
+      .width('100%')
+      .margin({ top: 8 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
+/**
+ * 拉面叫号卡（参考 awe0_io）：翻牌大数字 + 我的号便签 + 排队状态。
+ */
+@Component
+export struct QueueNumberCard {
+  @Prop title: string = '拉面叫号';
+  @Prop current: number = 42;        // 当前号码
+  @Prop subtitle: string = '排队中'; // 状态：排队中 / 叫到我了，去端面
+  @Prop accentColor: string = '#E8623A';
+
+  build() {
+    Column({ space: 0 }) {
+      // 顶部：标题 + 时间
+      Row() {
+        Text(this.title)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#FFF4EC')
+        Blank()
+        Text('12:10')
+          .fontSize(11)
+          .fontColor('rgba(255,244,236,0.75)')
+      }
+      .width('100%')
+
+      // 中部：翻牌数字（两块黑底数字牌 + 我的号便签）
+      Row({ space: 10 }) {
+        // 数字牌（两位数字，拆成两块）
+        Row({ space: 4 }) {
+          ForEach(this.current.toString().padStart(2, '0').split(''), (digit: string) => {
+            Column() {
+              Text(digit)
+                .fontSize(40)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#FFFFFF')
+                .textAlign(TextAlign.Center)
+              // 翻牌器中缝
+              Divider()
+                .color('rgba(255,255,255,0.18)')
+                .strokeWidth(1)
+                .width('100%')
+                .position({ y: '50%' })
+            }
+            .width(40)
+            .height(56)
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor('#20242B')
+            .borderRadius(8)
+          }, (d: string, i: number) => `${d}_${i}`)
+        }
+
+        // 我的号便签（奶黄小标签，微倾斜）
+        Column({ space: 2 }) {
+          Text('我的号')
+            .fontSize(10)
+            .fontColor('#8A6D3B')
+          Text(`${this.current}`)
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#3A2E12')
+        }
+        .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+        .backgroundColor('#FFF3D6')
+        .borderRadius(8)
+        .rotate({ angle: -6 })
+        .shadow({ radius: 6, color: 'rgba(0,0,0,0.18)', offsetX: 0, offsetY: 3 })
+      }
+      .width('100%')
+      .margin({ top: 12 })
+
+      // 底部：状态文案
+      Text(this.subtitle)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#FFF4EC')
+        .margin({ top: 12 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding(14)
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
 /**
  * SDUI 分发器：卡片入口组件只负责接收 LocalStorage 原始字段，再交给对应原子模板。
  * 后续接入 LLM 新模板时，只需扩展 WidgetTemplate + 在此注册分支。
@@ -513,6 +678,22 @@ export struct WidgetSduiRenderer {
           isWidgetCard: true,
           forceWide: this.forceWide,
           lockedWide: this.lockedWide
+        })
+      } else if (this.template === 'umbrella_weather') {
+        UmbrellaWeatherCard({
+          title: this.title,
+          current: this.current,
+          weatherTitle: this.weatherTitle,
+          weatherIcon: this.weatherIcon,
+          subtitle: this.subtitle,
+          accentColor: this.accentColor
+        })
+      } else if (this.template === 'queue_number') {
+        QueueNumberCard({
+          title: this.title,
+          current: this.current,
+          subtitle: this.subtitle,
+          accentColor: this.accentColor
         })
       } else if (this.template === 'ring_counter') {
         RingCounterCard({

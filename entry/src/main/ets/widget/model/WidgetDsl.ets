@@ -3,7 +3,7 @@
  * 端侧所有卡片数据落库、上屏渲染前都必须先经过 normalizeWidgetDsl 兜底校验。
  */
 
-export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker';
+export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker' | 'umbrella_weather' | 'queue_number';
 export type WidgetSize = '2x2' | '2x4';
 export type ThemePreset =
   'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white' | 'sunset_paper';
@@ -49,7 +49,7 @@ export interface WidgetDsl {
   action: WidgetActionSpec;
 }
 
-const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker'];
+const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker', 'umbrella_weather', 'queue_number'];
 const SIZES: string[] = ['2x2', '2x4'];
 const PRESETS: string[] = [
   'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'
@@ -288,7 +288,9 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
   const defaultTitle = template === 'ring_counter' ? '喝水打卡'
     : (template === 'quick_metric' ? '今日打卡'
     : (template === 'journal_sticker' ? '今日手帐'
-    : (template === 'trend_bars' ? '阅读趋势' : '今日简报')));
+    : (template === 'umbrella_weather' ? '出门前'
+    : (template === 'queue_number' ? '拉面叫号'
+    : (template === 'trend_bars' ? '阅读趋势' : '今日简报')))));
   const defaultUnit = template === 'ring_counter' ? '杯'
     : (template === 'trend_bars' ? '页' : (template === 'brief_insight' ? '条' : '次'));
   return {
@@ -303,19 +305,19 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
     },
     data: {
       source: 'manual',
-      current: 4,
+      current: template === 'umbrella_weather' ? 80 : (template === 'queue_number' ? 42 : 4),
       target: 8,
       unit: defaultUnit,
       resetCycle: 'daily',
-      subtitle: '点一下，记一笔',
+      subtitle: template === 'queue_number' ? '排队中' : '点一下，记一笔',
       insight: '下午多喝水，状态会更好。',
       trendValues: [2, 4, 3, 6, 5, 7, 4],
       feedTimes: [],
       nextTriggerAt: 0,
       reminderIds: [],
       tasksJson: defaultJournalItemsJson(),
-      weatherTitle: '晴天',
-      weatherIcon: 'sun',
+      weatherTitle: template === 'umbrella_weather' ? '小雨' : '晴天',
+      weatherIcon: template === 'umbrella_weather' ? 'rain' : 'sun',
       leadText: '今天是',
       planText: '还有：',
       laterText: '别忘了：'

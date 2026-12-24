@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { formBindingData, formProvider } from '@kit.FormKit';
-import { WidgetDsl, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
+import { WidgetDsl, createDefaultWidget, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
@@ -43,6 +43,20 @@ export struct CardsTab {
   private version: number = 0;
 
   aboutToAppear(): void {
+    this.ensureTemplateDemos();
+  }
+
+  /** 新模板演示卡（awe0_io 风格）：不存在时插入，方便直接看到新模板效果 */
+  private async ensureTemplateDemos(): Promise<void> {
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const demoIds: string[] = ['demo_umbrella', 'demo_queue'];
+    const demoTemplates: WidgetTemplate[] = ['umbrella_weather', 'queue_number'];
+    for (let i = 0; i < demoIds.length; i++) {
+      const existing = await repo.getWidget(demoIds[i]);
+      if (existing === null) {
+        await repo.saveWidget(createDefaultWidget(demoIds[i], demoTemplates[i]));
+      }
+    }
     this.reload();
   }
 

@@ -3,7 +3,7 @@ import { gradientForPreset, isDarkPreset } from '../../design/PinTokens';
 import { CatPortrait } from '../../design/CatPortrait';
 import { formatRemainText } from '../../pet/CatReminderService';
 import { JournalStickerCard, StickerGlyph } from '../sdui/JournalStickerCard';
-import { stickerForWidget } from '../sdui/SduiTemplates';
+import { stickerForWidget, UmbrellaWeatherCard, QueueNumberCard } from '../sdui/SduiTemplates';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
@@ -82,6 +82,46 @@ export struct WidgetPreview {
         colors: this.dsl!.theme.preset === 'sunset_paper'
           ? [['#FFFDF8', 0.0], ['#FFF1C8', 0.52], ['#FFD08B', 1.0]]
           : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
+      })
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+    } else if (this.dsl !== null && this.dsl!.template === 'umbrella_weather') {
+      // 出门前天气卡预览
+      Column() {
+        UmbrellaWeatherCard({
+          title: this.dsl!.title,
+          current: this.dsl!.data.current,
+          weatherTitle: this.dsl!.data.weatherTitle,
+          weatherIcon: this.dsl!.data.weatherIcon,
+          subtitle: this.dsl!.data.subtitle,
+          accentColor: this.dsl!.theme.accentColor
+        })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
+      .linearGradient({
+        angle: 180,
+        colors: [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]]
+      })
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+    } else if (this.dsl !== null && this.dsl!.template === 'queue_number') {
+      // 拉面叫号卡预览
+      Column() {
+        QueueNumberCard({
+          title: this.dsl!.title,
+          current: this.dsl!.data.current,
+          subtitle: this.dsl!.data.subtitle.length > 0 ? this.dsl!.data.subtitle : '排队中',
+          accentColor: this.dsl!.theme.accentColor
+        })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
+      .linearGradient({
+        angle: 160,
+        colors: [['#F2704A', 0.0], ['#E14E2A', 1.0]]
       })
       .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
     } else if (this.dsl !== null) {
