@@ -4,6 +4,8 @@ import { formBindingData, formInfo } from '@kit.FormKit';
 import { toBindingPayload } from '../sdui/ThemePalette';
 import { createDefaultWidget, WidgetDsl } from '../model/WidgetDsl';
 import { SquarePlusIcon } from '../../design/AnimatedIcons';
+import { preferences } from '@kit.ArkData';
+import { promptAction } from '@kit.ArkUI';
 
 /**
  * 一键加桌（官方 AddFormMenuItem，API 12+）。
@@ -32,9 +34,10 @@ export struct PinToDesktopButton {
   }
 
   private buildPinWant(): Want {
+    const isJournal = this.dsl !== null && this.dsl!.template === 'journal_sticker';
     const isWide = this.widgetSize === '2x4';
     const params: Record<string, Object> = {
-      'ohos.extra.param.key.form_name': isWide ? 'PinCard2x4' : 'PinCard2x2',
+      'ohos.extra.param.key.form_name': isJournal ? 'PinCardJournal' : (isWide ? 'PinCard2x4' : 'PinCard2x2'),
       'ohos.extra.param.key.form_dimension': isWide
         ? formInfo.FormDimension.Dimension_2_4
         : formInfo.FormDimension.Dimension_2_2,
@@ -59,6 +62,16 @@ export struct PinToDesktopButton {
 
   @Prop overlayOnly: boolean = false;
   @Prop compact: boolean = false;
+
+  private rememberAsDefault(): void {
+    try {
+      const p = preferences.getPreferencesSync(this.getUIContext().getHostContext()!, { name: 'llm_settings' });
+      p.putSync('active_journal_id', this.widgetId);
+      p.flush();
+    } catch (e) {
+      // ignore
+    }
+  }
 
   build() {
     Column() {
@@ -107,6 +120,9 @@ export struct PinToDesktopButton {
       }
     }
     .width(this.filled || this.overlayOnly ? '100%' : 'auto')
+    .onClick(() => {
+      this.rememberAsDefault();
+    })
     // MenuItem 必须在 Menu 内：点击按钮弹出只含一项的系统加桌菜单
     .bindMenu(this.addFormMenu)
   }

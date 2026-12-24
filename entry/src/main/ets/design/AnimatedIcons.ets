@@ -42,6 +42,7 @@ export struct SendHorizontalIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .translate({ x: this.planeX * (this.dim / 24) })
     .opacity(this.planeOpacity)
@@ -84,10 +85,10 @@ export struct PlusIcon {
         .strokeLineCap(LineCapStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .rotate({ angle: this.rot, centerX: '50%', centerY: '50%' })
     .scale({ x: this.sc, y: this.sc })
-    .onClick(() => this.onPlay())
   }
 }
 
@@ -136,6 +137,7 @@ export struct MenuIcon {
     .justifyContent(FlexAlign.Center)
     .width(this.dim)
     .height(this.dim)
+    .hitTestBehavior(HitTestMode.None)
   }
 }
 
@@ -184,6 +186,7 @@ export struct MessageCircleIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .scale({ x: this.sc, y: this.sc })
   }
@@ -259,6 +262,7 @@ export struct LayoutGridIcon {
     }
     .width(this.dim).height(this.dim)
     .justifyContent(FlexAlign.Center)
+    .hitTestBehavior(HitTestMode.None)
   }
 }
 
@@ -307,6 +311,7 @@ export struct ClockIcon {
       .width(this.dim).height(this.dim)
       .rotate({ angle: this.rot, centerX: '50%', centerY: '50%' })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
   }
 }
@@ -387,6 +392,7 @@ export struct SparklesIcon {
         .fill('transparent').stroke(this.color).strokeWidth(this.strokeW * px2vp(24) / this.dim)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
   }
 }
@@ -464,6 +470,7 @@ export struct SlidersHorizontalIcon {
       .width(this.dim).height(this.dim)
       .translate({ x: this.x3 * (this.dim / 24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
   }
 }
@@ -520,6 +527,7 @@ export struct MicIcon {
       .width(this.dim).height(this.dim)
       .scale({ x: this.standSc, y: this.standSc })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
   }
 }
@@ -537,6 +545,7 @@ export struct CloseIcon {
         .fill('transparent').stroke(this.color).strokeWidth(this.strokeW * px2vp(24) / this.dim).strokeLineCap(LineCapStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
   }
 }
@@ -580,6 +589,7 @@ export struct RotateCcwIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .rotate({ angle: this.rot, centerX: '50%', centerY: '50%' })
     .scale({ x: this.sc, y: this.sc })
@@ -625,10 +635,10 @@ export struct BellIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .rotate({ angle: this.rot, centerX: '50%', centerY: (this.dim * 3) / 24 })
     // 铃舌（单独摆动 + 随主体微旋近似即可）
-    .onClick(() => {})
   }
 }
 
@@ -673,6 +683,7 @@ export struct ArrowLeftIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .translate({ x: this.x })
   }
@@ -718,6 +729,7 @@ export struct PencilIcon {
         .strokeLineJoin(LineJoinStyle.Round)
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .rotate({ angle: this.rot, centerX: (this.dim * 3) / 24, centerY: (this.dim * 21) / 24 })
     .translate({ y: this.dy })
@@ -795,6 +807,7 @@ export struct BotIcon {
       .margin({ top: this.dim * 4 / 24 })
       .scale({ x: 1, y: this.eyeSc })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
     .translate({ y: this.headY })
   }
@@ -895,6 +908,50 @@ export struct SquarePlusIcon {
         .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
         .rotate({ angle: this.plusRot, centerX: '50%', centerY: '50%' })
     }
+    .hitTestBehavior(HitTestMode.None)
     .width(this.dim).height(this.dim)
+  }
+}
+
+@Component
+export struct ArrowUpIcon {
+  @Prop color: string = '#FFFFFF';
+  @Prop dim: number = 20;
+  @Prop strokeW: number = 2.4;
+  @Prop @Watch('onPropTrigger') trigger: number = 0;
+  @State y: number = 0;
+
+  onPropTrigger(): void {
+    this.onPlay();
+  }
+
+  onPlay(): void {
+    animateTo({ duration: 160, curve: Curve.EaseOut }, () => {
+      this.y = -3 * (this.dim / 24);
+    });
+    setTimeout(() => {
+      animateTo({ duration: 320, curve: Curve.EaseInOut }, () => {
+        this.y = 0;
+      });
+    }, 160);
+  }
+
+  build() {
+    Stack() {
+      Path()
+        .commands('M12 19 L12 5 M5 12 L12 5 L19 12')
+        .width(px2vp(24)).height(px2vp(24))
+        .fill('transparent')
+        .stroke(this.color)
+        .strokeWidth(this.strokeW * px2vp(24) / this.dim)
+        .strokeLineCap(LineCapStyle.Round)
+        .strokeLineJoin(LineJoinStyle.Round)
+        .scale({ x: this.dim / px2vp(24), y: this.dim / px2vp(24) })
+    }
+    .hitTestBehavior(HitTestMode.None)
+    .width(this.dim).height(this.dim)
+    .translate({ y: this.y })
+
+    .hitTestBehavior(HitTestMode.None)
   }
 }

@@ -9,11 +9,16 @@ import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGat
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetDsl } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
+import { JournalPushButton } from '../../widget/components/JournalPushButton';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
-import { BOTS, PinTokens, botById } from '../../design/PinTokens';
-import { BotCharacter } from '../../design/BotCharacters';
-import { ThinkingParticles } from '../../design/ThinkingParticles';
-import { SendHorizontalIcon, PlusIcon, MenuIcon, SlidersHorizontalIcon, MicIcon, CloseIcon, SquarePlusIcon, SparklesIcon } from '../../design/AnimatedIcons';
+import { botById } from '../../design/PinTokens';
+import { personaThemeOf, PERSONA_THEMES, PersonaTheme, QuickChip } from '../../design/PersonaTheme';
+import { PinMascot, MiniBotFace } from '../../design/PinMascot';
+import { RichStickerText } from '../../design/RichStickerText';
+import {
+  PlusIcon, SlidersHorizontalIcon, MicIcon, CloseIcon,
+  SquarePlusIcon, SparklesIcon, ArrowUpIcon, ArrowLeftIcon
+} from '../../design/AnimatedIcons';
 import { MockAgentEngine } from '../../mock/MockAgentEngine';
 
 export class ChatBubble {
@@ -24,12 +29,68 @@ export class ChatBubble {
   permCard: PermissionCardData | null = null;
 }
 
+/** 天空里的星光尘埃：单状态驱动错相闪烁 */
+@Component
+struct StarDust {
+  private motes: number[][] = [
+    [8, 8, 2.2], [21, 5, 1.6], [33, 14, 2.6], [46, 6, 1.5],
+    [57, 11, 2.1], [68, 4, 1.8], [79, 13, 2.4], [91, 7, 1.5],
+    [14, 20, 1.7], [27, 25, 2.3], [41, 19, 1.4], [63, 22, 1.9],
+    [74, 27, 1.5], [86, 16, 2.2], [5, 31, 1.4], [94, 30, 1.6]
+  ];
+  @State tw: number = 0;
+
+  aboutToAppear(): void {
+    animateTo({ duration: 2100, iterations: -1, playMode: PlayMode.Alternate, curve: Curve.EaseInOut }, () => {
+      this.tw = 1;
+    });
+  }
+
+  build() {
+    Stack() {
+      ForEach(this.motes, (m: number[], idx: number) => {
+        Circle()
+          .width(m[2])
+          .height(m[2])
+          .fill('#FFFFFF')
+          .position({ x: `${m[0]}%`, y: `${m[1]}%` })
+          .opacity(0.18 + (((idx * 29) % 60) / 100) * this.tw)
+      }, (m: number[], idx: number) => `${idx}`)
+    }
+    .width('100%')
+    .height('44%')
+    .hitTestBehavior(HitTestMode.Transparent)
+  }
+}
+
+/** 思考状态前的呼吸脉冲圆点 */
+@Component
+struct PulseDot {
+  @Prop color: string = '#4BA3FF';
+  @State sc: number = 0.7;
+
+  aboutToAppear(): void {
+    animateTo({ duration: 700, iterations: -1, playMode: PlayMode.Alternate, curve: Curve.EaseInOut }, () => {
+      this.sc = 1.25;
+    });
+  }
+
+  build() {
+    Circle()
+      .width(6)
+      .height(6)
+      .fill(this.color)
+      .scale({ x: this.sc, y: this.sc })
+  }
+}
+
 /**
- * 对话 Tab（参考 SmallWorks 视觉）：
- * - 顶部可滑动 Bot 角色栏（角色名 + Daily habits 副标题）
- * - 对话采用极简纯文本旁白，用户指令是深黑色右对齐胶囊
- * - 卡片生成时整页覆盖点阵粒子 Thinking 动效
- * - 底部白色胶囊输入框 + 黑色胶囊激活态的三段 Tab
+ * 对话 Tab —— 参考 pi-bunny (Ledger) 重新设计：
+ * 1) Bot 界面（首屏人格大厅）：角色主题色天空渐变 + 星光 + 光晕吉祥物漂浮
+ *    + 大号问候与专属 blurb + 右侧悬浮深色 Persona Dock（可拉出/收起）
+ * 2) Chat 界面（对话流）：玻璃圆按钮 Header（返回大厅 / 中央小吉祥物回复跳动 /
+ *    新建对话 / 设置）+ 不对称圆角浅灰用户气泡 + 纯文本回复与发光竖线光标
+ *    + 行内脉冲小点思考状态 + 双层/紧凑两种形态的白色 Composer。
  */
 @Component
 export struct ChatTab {
@@ -37,36 +98,115 @@ export struct ChatTab {
   @State sending: boolean = false;
   @State thinking: boolean = false;
   @State thinkingTool: string = '';
-  @State menuTrigger: number = 0;
-  @State slidersTrigger: number = 0;
   @State plusTrigger: number = 0;
   @State sendTrigger: number = 0;
+  @State newChatTrigger: number = 0;
+  @State settingsTrigger: number = 0;
   @State streamingReply: string = '';
   @State grantedPerms: string[] = [];
   @State mockMode: boolean = true;
-  @State showBotSheet: boolean = false;
   @State showSettings: boolean = false;
-  @State selectedBotId: string = 'all'; // all = PinCard 总控，或具体 bot_habit / bot_fitness ...
+  @State selectedBotId: string = 'all';
   @State apiKey: string = '';
   @State baseUrl: string = 'https://api.deepseek.com/v1';
   @State model: string = 'deepseek-chat';
   @State inputDraft: string = '';
   @State sheetWidget: WidgetDsl | null = null;
+
+  // 新增视觉与 Bot 切换状态
+  @State screenMode: string = 'home';        // home = Bot 人格大厅, chat = 对话流
+  @State dockOpen: boolean = true;           // 右侧 Bot 抽屉（首屏默认展开，一眼看到 Bot 切换）
+  @State composerFocused: boolean = false;   // 键盘/输入框聚焦时切换紧凑布局
+  @State mascotHop: number = 0;              // 回复落地吉祥物弹跳计数
+  @State cursorBright: boolean = true;       // 流式光标闪烁
+
   @Prop bundleName: string = '';
-  @Prop currentTab: number = 0;
+  @Prop @Watch('onCurrentTabChange') currentTab: number = 0;
   onSwitchTab: (idx: number) => void = () => {};
   onWidgetCreated: (dsl: WidgetDsl) => void = () => {};
+  registerBackHandler: (handler: () => boolean) => void = () => {};
+
   private history: ChatMessage[] = [];
   private focusedWidgetId: string = '';
   private listScroller: ListScroller = new ListScroller();
-  // 取消：置 cancelFlag，runMock/runLlm 每步检查后中止，不再 push 气泡
   private cancelRequested: boolean = false;
+  private cursorTimer: number = -1;
 
   aboutToAppear(): void {
-    this.pushBubble('assistant',
-      'Ask me anything. I can check with your other bots, make a widget, or set up a new bot.', null, null);
     this.loadLlmSettings();
     this.refreshPermissions();
+    this.startCursorTimer();
+    this.registerBackHandler(() => this.handleBackPress());
+  }
+
+  aboutToDisappear(): void {
+    this.stopCursorTimer();
+  }
+
+  private startCursorTimer(): void {
+    if (this.cursorTimer >= 0) {
+      return;
+    }
+    this.cursorTimer = setInterval(() => {
+      this.cursorBright = !this.cursorBright;
+    }, 520);
+  }
+
+  private stopCursorTimer(): void {
+    if (this.cursorTimer >= 0) {
+      clearInterval(this.cursorTimer);
+      this.cursorTimer = -1;
+    }
+  }
+
+  // 切到非 Chat Tab 时：收起残留键盘与浮层，暂停光标定时器
+  private onCurrentTabChange(): void {
+    if (this.currentTab !== 0) {
+      this.dismissKeyboard();
+      this.showSettings = false;
+      this.dockOpen = false;
+      this.stopCursorTimer();
+    } else {
+      this.startCursorTimer();
+    }
+  }
+
+  // 系统返回链：键盘 -> 卡片 Sheet -> 设置面板 -> 对话页 Dock -> 返回人格大厅
+  private handleBackPress(): boolean {
+    if (this.composerFocused) {
+      this.dismissKeyboard();
+      return true;
+    }
+    if (this.sheetWidget !== null) {
+      this.sheetWidget = null;
+      return true;
+    }
+    if (this.showSettings) {
+      this.showSettings = false;
+      return true;
+    }
+    if (this.dockOpen && this.screenMode === 'chat') {
+      this.dockOpen = false;
+      return true;
+    }
+    if (this.screenMode === 'chat') {
+      this.screenMode = 'home';
+      this.dockOpen = true;
+      return true;
+    }
+    return false;
+  }
+
+  private theme(): PersonaTheme {
+    return personaThemeOf(this.selectedBotId);
+  }
+
+  private hexToRgba(hex: string, alpha: number): string {
+    const clean = hex.replace('#', '');
+    const r = parseInt(clean.substring(0, 2), 16);
+    const g = parseInt(clean.substring(2, 4), 16);
+    const b = parseInt(clean.substring(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
   }
 
   private ctx(): common.UIAbilityContext {
@@ -84,6 +224,7 @@ export struct ChatTab {
       this.apiKey = p.getSync('apiKey', '') as string;
       this.model = p.getSync('model', this.model) as string;
       this.mockMode = p.getSync('mockMode', true) as boolean;
+      this.selectedBotId = p.getSync('selectedBotId', 'all') as string;
     } catch (e) {
       // ignore
     }
@@ -103,24 +244,25 @@ export struct ChatTab {
   }
 
   private dismissKeyboard(): void {
-    // 1) 清除输入框焦点（让系统彻底结束当前编辑会话并隐藏工具栏）
     try {
       this.getUIContext().getFocusController().clearFocus();
     } catch (e) {
       // ignore
     }
-    // 2) 主动停止输入法输入会话
     try {
       inputMethod.getController().stopInputSession().catch(() => {});
     } catch (e) {
       // ignore
     }
+    this.composerFocused = false;
   }
 
   private cancelThinking(): void {
     this.cancelRequested = true;
     this.thinking = false;
     this.streamingReply = '';
+    this.sending = false;
+    this.thinkingTool = '';
   }
 
   private async refreshPermissions(): Promise<void> {
@@ -133,17 +275,9 @@ export struct ChatTab {
 
   private activeBotProfile() {
     if (this.selectedBotId === 'all') {
-      return botById('bot_weather'); // 总控紫色软泥角色占位
+      return botById('bot_weather');
     }
     return botById(this.selectedBotId);
-  }
-
-  private headerTitle(): string {
-    if (this.selectedBotId === 'all') {
-      return 'PinCat';
-    }
-    const b = this.activeBotProfile();
-    return b.id === 'bot_habit' ? 'Pip' : (b.id === 'bot_fitness' ? 'Milo' : b.name);
   }
 
   private pushBubble(role: string, text: string, widget: WidgetDsl | null, perm: PermissionCardData | null): void {
@@ -155,6 +289,9 @@ export struct ChatTab {
     b.permCard = perm;
     this.bubbles = this.bubbles.concat([b]);
     this.scrollDown();
+    if (role === 'assistant') {
+      this.mascotHop += 1;
+    }
   }
 
   private scrollDown(): void {
@@ -172,18 +309,22 @@ export struct ChatTab {
     if (text.length === 0 || this.sending) {
       return;
     }
+    this.dismissKeyboard();
+    this.dockOpen = false;
+    if (this.screenMode !== 'chat') {
+      // 从 Bot 人格大厅首次发消息 → 平滑进入对话流（若之前大厅已经聊过，保留历史）
+      if (this.bubbles.length === 0) {
+        // 第一条直接进入对话，不塞多余的开场白，保持 pi-bunny 干净对话感
+      }
+      this.screenMode = 'chat';
+    }
     this.inputDraft = '';
     this.pushBubble('user', text, null, null);
     this.sending = true;
     this.cancelRequested = false;
-    // 延迟 380ms 再切全屏 Thinking 粒子层，给纸飞机起飞/用户胶囊入场上屏留出可见时间
-    this.thinking = false;
-    setTimeout(() => {
-      if (this.sending && !this.cancelRequested) {
-        this.thinking = true;
-        this.thinkingTool = this.mockMode ? '' : 'reasoning';
-      }
-    }, 380);
+    this.thinking = true;
+    this.thinkingTool = this.mockMode ? 'planning' : 'reasoning';
+    this.scrollDown();
 
     try {
       if (this.mockMode) {
@@ -194,11 +335,12 @@ export struct ChatTab {
     } catch (e) {
       this.thinking = false;
       const msg = (e as Error).message || '请求失败';
-      this.pushBubble('assistant', `出了点小状况：${msg}\n检查一下 API Key 和网络，或者切回模拟模式继续体验～`, null, null);
+      this.pushBubble('assistant', `出了点小状况：${msg}\n检查一下 API Key 和网络，或者点右上角设置切回「模拟」模式继续体验～`, null, null);
     } finally {
       this.sending = false;
       this.thinking = false;
       this.streamingReply = '';
+      this.scrollDown();
     }
   }
 
@@ -206,7 +348,6 @@ export struct ChatTab {
     const repo = WidgetRepository.getInstance(this.ctx());
     const widgets = await repo.listWidgets();
     const plan = MockAgentEngine.buildPlan(text, widgets, this.grantedPerms);
-    // 参考视频里 thinking 至少 1.2s，保证点阵动效有足够展示时间
     const startAt = Date.now();
     let lastResultWidget: WidgetDsl | null = null;
     let lastPerm: PermissionCardData | null = null;
@@ -214,7 +355,7 @@ export struct ChatTab {
     for (let i = 0; i < plan.steps.length; i++) {
       const step = plan.steps[i];
       this.thinkingTool = step.toolName;
-      await this.sleep(Math.max(700, step.delayMs));
+      await this.sleep(Math.min(900, Math.max(550, Math.round(step.delayMs * 0.6))));
       if (this.cancelRequested) {
         return;
       }
@@ -229,20 +370,18 @@ export struct ChatTab {
       realStatusHint = exec.statusHint;
     }
     const elapsed = Date.now() - startAt;
-    if (elapsed < 2200) {
-      await this.sleep(2200 - elapsed);
+    if (elapsed < 1400) {
+      await this.sleep(1400 - elapsed);
     }
     if (this.cancelRequested) {
       return;
     }
     this.thinking = false;
     let replyText = plan.reply;
-    // 若工具实际执行结果带有真实提醒状态（如代理提醒降级到日历提醒或失败），用真实结果替代模拟话术，避免误导
     if (realStatusHint.indexOf('已生成') >= 0) {
       const sep = realStatusHint.indexOf('，');
       if (sep >= 0) {
         const tail = realStatusHint.substring(sep + 1);
-        // 用真实执行结果生成回复
         replyText = `「${lastResultWidget?.title ?? '猫咪喂食'}」做好啦！${tail}。`;
       }
     }
@@ -258,10 +397,13 @@ export struct ChatTab {
       return;
     }
     const repo = WidgetRepository.getInstance(this.ctx());
-    const bot = this.activeBotProfile();
+    const isAllBot = this.selectedBotId === 'all';
+    const bot = isAllBot ? null : this.activeBotProfile();
     const promptCtx: PromptContext = {
-      activeBotName: bot.name,
-      activeBotPersona: bot.persona,
+      activeBotName: isAllBot ? 'PinCat（总控）' : bot!.name,
+      activeBotPersona: isAllBot
+        ? '温暖、简洁、靠谱的全能卡片助手 PinCat 总控，统筹日常习惯、运动、天气、日程与猫咪照料等场景，负责协调各个专业 Bot 并帮用户把想法变成桌面小组件'
+        : bot!.persona,
       grantedPermissions: this.grantedPerms,
       focusedWidgetId: this.focusedWidgetId,
       existingWidgetsSummaryJson: await repo.buildSummaryJson()
@@ -274,9 +416,9 @@ export struct ChatTab {
       },
       onContentDelta: (delta: string) => {
         if (!this.cancelRequested) {
-          // 真正的正文到了才收起 Thinking；reasoning 阶段没有 content，不会走到这里
           this.thinking = false;
           this.streamingReply += delta;
+          this.scrollDown();
         }
       },
       onToolExecuted: (w: WidgetDsl | null, perm: PermissionCardData | null, hint: string) => {
@@ -287,7 +429,6 @@ export struct ChatTab {
           this.focusedWidgetId = w.widgetId;
         }
         if (w !== null || perm !== null) {
-          // 打卡只保留文字确认，避免误显 "Make widget" 动作行；生成/微调才给预览入口
           const isCardAction = hint.indexOf('已生成') >= 0 || hint.indexOf('已微调') >= 0;
           this.pushBubble('tool', isCardAction ? hint : '', isCardAction ? w : null, perm);
         }
@@ -297,7 +438,8 @@ export struct ChatTab {
       return;
     }
     const reply = result.finalReply.length > 0 ? result.finalReply
-      : (this.streamingReply.length > 0 ? this.streamingReply : 'Happy to! Your idea is ready.');
+      : (this.streamingReply.length > 0 ? this.streamingReply : '好呀，卡片已经帮你准备好啦～');
+    this.streamingReply = '';
     this.pushBubble('assistant', reply, null, null);
     this.history.push(ChatMessage.user(text));
     this.history.push(ChatMessage.assistant(reply, []));
@@ -319,104 +461,434 @@ export struct ChatTab {
     }
   }
 
+  private switchBot(id: string): void {
+    if (this.selectedBotId === id) {
+      return;
+    }
+    this.selectedBotId = id;
+    this.saveBotChoice(id);
+  }
+
+  private saveBotChoice(id: string): void {
+    try {
+      this.prefs().putSync('selectedBotId', id);
+      this.prefs().flush();
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  private thinkingLabel(): string {
+    switch (this.thinkingTool) {
+      case 'create_widget':
+        return '正在把想法变成桌面卡片…';
+      case 'update_widget':
+        return '正在给卡片换个新样子…';
+      case 'log_widget_progress':
+        return '正在帮你记下这一笔…';
+      case 'request_system_permission':
+        return '正在准备权限申请…';
+      case 'reasoning':
+        return '正在整理思路…';
+      default:
+        return '正在为你规划卡片…';
+    }
+  }
+
+  // ==================== 背景氛围（人格天空 + 星光） ====================
+
   @Builder
-  private topBotBar() {
-    Column({ space: 4 }) {
-      Row({ space: 14 }) {
-        Row() {
-          MenuIcon({ color: '#1C1A19', dim: 20, strokeW: 2.2, trigger: this.menuTrigger })
+  private ambienceBackground() {
+    Stack() {
+      ForEach(PERSONA_THEMES, (p: PersonaTheme) => {
+        Column()
+          .width('100%')
+          .height((this.screenMode === 'home') ? '74%' : '46%')
+          .linearGradient({
+            angle: 180,
+            colors: [
+              [this.hexToRgba(p.top, (this.screenMode === 'home') ? 0.95 : 0.7), 0.0],
+              [this.hexToRgba(p.top, (this.screenMode === 'home') ? 0.52 : 0.36), 0.2],
+              [this.hexToRgba(p.soft, (this.screenMode === 'home') ? 0.42 : 0.3), 0.54],
+              ['rgba(255,255,255,0)', 0.92]
+            ]
+          })
+          .opacity(this.selectedBotId === p.id ? ((this.screenMode === 'home') ? 1 : 0.85) : 0)
+          .animation({ duration: 720, curve: Curve.EaseInOut })
+      }, (p: PersonaTheme) => `${p.id}_${(this.screenMode === 'home')}`)
+      StarDust()
+    }
+    .width('100%')
+    .height('100%')
+    .alignContent(Alignment.Top)
+    .hitTestBehavior(HitTestMode.Transparent)
+  }
+
+  // ==================== 右侧悬浮深色 Bot Dock ====================
+
+  @Builder
+  private personaDock() {
+    // 收起时的右侧拉手
+    Row() {
+      Column()
+        .width(5)
+        .height(42)
+        .borderRadius({ topLeft: 4, bottomLeft: 4 })
+        .backgroundColor('rgba(16,22,32,0.28)')
+    }
+    .width(24)
+    .height(58)
+    .justifyContent(FlexAlign.End)
+    .alignItems(VerticalAlign.Center)
+    .position({ x: '100%', y: 0 })
+    .markAnchor({ x: 24, y: -220 })
+    .opacity(this.dockOpen ? 0 : 1)
+    .enabled(!this.dockOpen)
+    .onClick(() => {
+      this.dockOpen = true;
+    })
+    .animation({ duration: 300, curve: Curve.EaseInOut })
+    .zIndex(25)
+
+    // 深色半透明 Dock 本体
+    Column({ space: 2 }) {
+      ForEach(PERSONA_THEMES, (p: PersonaTheme) => {
+        Column({ space: 1 }) {
+          MiniBotFace({ botId: p.id, dim: 24, trigger: 0 })
+          Text(p.shortName)
+            .fontSize(p.shortName.length > 5 ? 8 : 9)
+            .fontWeight(this.selectedBotId === p.id ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor(this.selectedBotId === p.id ? '#FFFFFF' : 'rgba(255,255,255,0.6)')
+            .maxLines(1)
         }
-        .width(40)
-        .height(40)
-        .borderRadius(12)
-        .backgroundColor('rgba(255,255,255,0.7)')
+        .width('100%')
+        .height(45)
+        .justifyContent(FlexAlign.Center)
+        .borderRadius(17)
+        .backgroundColor(this.selectedBotId === p.id ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0)')
+        .animation({ duration: 260, curve: Curve.EaseInOut })
+        .onClick(() => {
+          this.switchBot(p.id);
+        })
+      }, (p: PersonaTheme) => p.id)
+    }
+    .width(62)
+    .padding({ top: 6, bottom: 6, left: 6, right: 6 })
+    .backgroundColor('rgba(11,16,24,0.84)')
+    .borderRadius(30)
+    .border({ width: 1, color: 'rgba(255,255,255,0.12)' })
+    .shadow({ radius: 30, color: 'rgba(11,18,32,0.22)', offsetY: 12 })
+    .alignItems(HorizontalAlign.Center)
+    .position({ x: '100%', y: 0 })
+    .markAnchor({ x: 72, y: -110 })
+    .translate({ x: this.dockOpen ? 0 : 90 })
+    .opacity(this.dockOpen ? 1 : 0)
+    .enabled(this.dockOpen)
+    .animation({ duration: 420, curve: Curve.EaseOut })
+    .zIndex(26)
+  }
+
+  // ==================== 顶部模型状态胶囊 ====================
+
+  @Builder
+  private agentPill() {
+    Row({ space: 6 }) {
+      Circle()
+        .width(7)
+        .height(7)
+        .fill(this.mockMode ? '#A2AAB8' : '#3BB273')
+      Text(this.mockMode ? 'Demo script' : (this.model.length > 14 ? this.model.substring(0, 14) : this.model))
+        .fontSize(11.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#101625')
+    }
+    .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+    .borderRadius(999)
+    .backgroundColor('rgba(255,255,255,0.78)')
+    .border({ width: 1, color: 'rgba(255,255,255,0.92)' })
+    .shadow({ radius: 16, color: 'rgba(11,18,32,0.1)', offsetY: 5 })
+    .onClick(() => {
+      this.settingsTrigger += 1;
+      this.showSettings = !this.showSettings;
+    })
+  }
+
+  // ==================== Composer 输入框（展开态 / 紧凑态） ====================
+
+  @Builder
+  private composer() {
+    Column() {
+      Row({ space: (this.composerFocused || this.screenMode === 'chat') ? 8 : 10 }) {
+        // 左侧圆形 + 按钮
+        Row() {
+          PlusIcon({ color: '#6E7686', dim: (this.composerFocused || this.screenMode === 'chat') ? 16 : 17, strokeW: 2.2, trigger: this.plusTrigger })
+        }
+        .width((this.composerFocused || this.screenMode === 'chat') ? 32 : 32)
+        .height((this.composerFocused || this.screenMode === 'chat') ? 32 : 32)
+        .borderRadius(16)
+        .backgroundColor('#F2F4F8')
         .justifyContent(FlexAlign.Center)
         .onClick(() => {
-          this.menuTrigger += 1;
-          this.showBotSheet = !this.showBotSheet;
+          this.plusTrigger += 1;
+          this.send('帮我做一个新的追踪卡片');
         })
-        Blank()
-        // 三个可切换的 Bot 图腾
-        Row({ space: 12 }) {
-          this.miniBotChip('bot_fitness', 'Milo')
-          this.miniBotChip('all', 'PinCat')
-          this.miniBotChip('bot_habit', 'Pip')
-        }
-        Blank()
-        Row() {
-          SlidersHorizontalIcon({
-            color: this.mockMode ? '#8E8A86' : '#7C3AED',
-            dim: 21,
-            strokeW: 2.2,
-            trigger: this.slidersTrigger
+
+        TextInput({ text: this.inputDraft, placeholder: this.theme().placeholder })
+          .layoutWeight(1)
+          .height((this.composerFocused || this.screenMode === 'chat') ? 38 : 32)
+          .fontSize((this.composerFocused || this.screenMode === 'chat') ? 15 : 15.5)
+          .fontColor('#101625')
+          .placeholderColor('#B9C1CE')
+          .backgroundColor('#00000000')
+          .padding(0)
+          .caretColor(this.theme().accent)
+          .enterKeyType(EnterKeyType.Send)
+          .onFocus(() => {
+            this.composerFocused = true;
+            this.dockOpen = false;
+          })
+          .onBlur(() => {
+            this.composerFocused = false;
+          })
+          .onChange((v: string) => this.inputDraft = v)
+          .onSubmit(() => {
+            this.dismissKeyboard();
+            this.send(this.inputDraft);
+          })
+
+        if ((this.composerFocused || this.screenMode === 'chat') || this.inputDraft.trim().length > 0) {
+          // 紧凑态（或已有输入时）：右侧直接放黑色圆发送按钮
+          Row() {
+            ArrowUpIcon({ color: '#FFFFFF', dim: 17, strokeW: 2.6, trigger: this.sendTrigger })
+          }
+          .width(34)
+          .height(34)
+          .borderRadius(17)
+          .backgroundColor('#101625')
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.dismissKeyboard();
+            this.sendTrigger += 1;
+            this.send(this.inputDraft);
           })
         }
-        .width(40).height(40)
-        .justifyContent(FlexAlign.Center)
-        .backgroundColor(this.mockMode ? 'rgba(255,255,255,0.7)' : '#F3EEFF')
-        .borderRadius(12)
-        .onClick(() => {
-          this.slidersTrigger += 1;
-          this.showSettings = !this.showSettings;
-        })
       }
       .width('100%')
-      if (this.showSettings) {
-        this.settingsPopover()
-      }
+      .alignItems(VerticalAlign.Center)
 
-      if (this.selectedBotId !== 'all') {
-        Text(`${this.headerTitle()}  ·  ${this.activeBotProfile().tagline}`)
-          .fontSize(12)
-          .fontColor(PinTokens.textSecondary)
+      // 非紧凑态：第二行左侧麦克风 + 右侧黑色圆发送按钮
+      if (!(this.composerFocused || this.screenMode === 'chat')) {
+        Row() {
+          Row() {
+            MicIcon({ color: '#6E7686', dim: 19, strokeW: 2 })
+          }
+          .width(34)
+          .height(34)
+          .justifyContent(FlexAlign.Center)
+          Blank()
+          Row() {
+            ArrowUpIcon({ color: '#FFFFFF', dim: 18, strokeW: 2.6, trigger: this.sendTrigger })
+          }
+          .width(38)
+          .height(38)
+          .borderRadius(19)
+          .backgroundColor('#101625')
+          .justifyContent(FlexAlign.Center)
+          .onClick(() => {
+            this.dismissKeyboard();
+            this.sendTrigger += 1;
+            this.send(this.inputDraft);
+          })
+        }
+        .width('100%')
+        .margin({ top: 10 })
       }
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 12, bottom: 6 })
+    .padding({
+      left: (this.composerFocused || this.screenMode === 'chat') ? 10 : 16,
+      right: (this.composerFocused || this.screenMode === 'chat') ? 10 : 16,
+      top: (this.composerFocused || this.screenMode === 'chat') ? 6 : 12,
+      bottom: (this.composerFocused || this.screenMode === 'chat') ? 6 : 12
+    })
+    .backgroundColor('#FFFFFF')
+    .borderRadius((this.composerFocused || this.screenMode === 'chat') ? 27 : 30)
+    .border({ width: 1, color: '#F0F2F7' })
+    .shadow({ radius: (this.composerFocused || this.screenMode === 'chat') ? 22 : 34, color: 'rgba(11,18,32,0.11)', offsetY: (this.composerFocused || this.screenMode === 'chat') ? 8 : 12 })
+    .margin({
+      left: (this.composerFocused || this.screenMode === 'chat') ? 14 : 18,
+      right: (this.composerFocused || this.screenMode === 'chat') ? 14 : 18
+    })
+    .animation({ duration: 260, curve: Curve.EaseOut })
   }
 
+  // ==================== 对话流组件 ====================
+
   @Builder
-  private miniBotChip(botId: string, label: string) {
-    Column() {
-      BotCharacter({ botId: botId === 'all' ? 'bot_weather' : botId, dim: this.selectedBotId === botId ? 38 : 30 })
-      if (this.selectedBotId === botId) {
-        Text(label)
-          .fontSize(11)
-          .fontColor(PinTokens.textPrimary)
-          .margin({ top: -2 })
+  private glassBtn(kind: string) {
+    Row() {
+      if (kind === 'back') {
+        ArrowLeftIcon({ color: '#1E2736', dim: 17, strokeW: 2.3 })
+      } else if (kind === 'plus') {
+        PlusIcon({ color: '#1E2736', dim: 16, strokeW: 2.4, trigger: this.newChatTrigger })
+      } else {
+        SlidersHorizontalIcon({ color: '#1E2736', dim: 16, strokeW: 2, trigger: this.settingsTrigger })
       }
     }
-    .opacity(this.selectedBotId === 'all' || this.selectedBotId === botId ? 1 : 0.55)
+    .width(35)
+    .height(35)
+    .borderRadius(17.5)
+    .backgroundColor('rgba(255,255,255,0.48)')
+    .border({ width: 1, color: 'rgba(255,255,255,0.68)' })
+    .shadow({ radius: 12, color: 'rgba(11,18,32,0.1)', offsetY: 3 })
+    .justifyContent(FlexAlign.Center)
     .onClick(() => {
-      this.selectedBotId = botId;
+      if (kind === 'back') {
+        this.dismissKeyboard();
+        this.cancelThinking();
+        this.screenMode = 'home';
+        this.dockOpen = true;
+      } else if (kind === 'plus') {
+        this.dismissKeyboard();
+        this.cancelThinking();
+        this.newChatTrigger += 1;
+        this.bubbles = [];
+        this.history = [];
+        this.focusedWidgetId = '';
+        this.screenMode = 'home';
+        this.dockOpen = true;
+      } else {
+        this.settingsTrigger += 1;
+        this.showSettings = !this.showSettings;
+      }
     })
   }
 
   @Builder
   private widgetActionRow(w: WidgetDsl) {
-    Row({ space: 8 }) {
-      SquarePlusIcon({ color: PinTokens.textPrimary, dim: 17, strokeW: 2 })
-      Text('Make widget')
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(PinTokens.textPrimary)
-      Text('· ' + w.title)
-        .fontSize(13)
-        .fontColor(PinTokens.textSecondary)
-      Blank()
+    Row({ space: 10 }) {
+      Row() {
+        SquarePlusIcon({ color: this.theme().accent, dim: 18, strokeW: 2 })
+      }
+      .width(34)
+      .height(34)
+      .borderRadius(11)
+      .backgroundColor(this.hexToRgba(this.theme().soft, 0.7))
+      .justifyContent(FlexAlign.Center)
+
+      Column({ space: 2 }) {
+        Text('Make widget')
+          .fontSize(14)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#101625')
+        Text(w.title)
+          .fontSize(12)
+          .fontColor('#8B93A2')
+          .maxLines(1)
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+
       Text('›')
-        .fontSize(16)
-        .fontColor(PinTokens.textTertiary)
+        .fontSize(20)
+        .fontColor('#B9C1CE')
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 12, bottom: 12 })
-    .backgroundColor(PinTokens.bgCard)
-    .borderRadius(14)
-    .margin({ top: 4, bottom: 2 })
+    .padding({ left: 12, right: 14, top: 12, bottom: 12 })
+    .backgroundColor('#FFFFFF')
+    .borderRadius(22)
+    .shadow({ radius: 24, color: 'rgba(11,18,32,0.08)', offsetY: 8 })
+    .margin({ top: 10 })
     .onClick(() => {
       this.sheetWidget = w;
     })
   }
+
+  @Builder
+  private permissionCardInline(perm: PermissionCardData) {
+    Column({ space: 10 }) {
+      Row() {
+        Text('需要系统权限').fontSize(15).fontWeight(FontWeight.Bold).fontColor('#101625')
+        Blank()
+        Row() {
+          CloseIcon({ color: '#9AA3B2', dim: 18, strokeW: 2 })
+        }
+        .width(28).height(28).justifyContent(FlexAlign.Center)
+        .onClick(() => {
+          this.bubbles = this.bubbles.filter((b: ChatBubble) => b.permCard !== perm);
+        })
+      }
+      .width('100%')
+      Text(perm.reason).fontSize(14).lineHeight(20).fontColor('#6E7686').width('100%')
+      Row({ space: 8 }) {
+        ForEach(perm.permissions, (p: string) => {
+          Text(p === 'health' ? 'Health' : (p === 'calendar' ? 'Calendar' : 'Location'))
+            .fontSize(11)
+            .fontColor('#4A5261')
+            .padding({ left: 9, right: 9, top: 5, bottom: 5 })
+            .backgroundColor('#F3F5F8')
+            .borderRadius(10)
+        }, (p: string) => p)
+        Blank()
+        Button('Connect')
+          .fontSize(13)
+          .height(32)
+          .backgroundColor('#101625')
+          .fontColor('#FFFFFF')
+          .borderRadius(16)
+          .onClick(() => this.grantPermission(perm.permissions))
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor('#FFFFFF')
+    .borderRadius(22)
+    .shadow({ radius: 24, color: 'rgba(11,18,32,0.08)', offsetY: 8 })
+    .margin({ top: 10 })
+  }
+
+  @Builder
+  private bubbleRow(item: ChatBubble) {
+    if (item.role === 'user') {
+      Row() {
+        Blank()
+        Text(item.text)
+          .fontSize(15)
+          .lineHeight(21)
+          .fontColor('#101625')
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .backgroundColor('#F2F4F7')
+          .borderRadius({ topLeft: 20, topRight: 20, bottomLeft: 20, bottomRight: 7 })
+          .constraintSize({ maxWidth: '78%' })
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.End)
+    } else {
+      Column({ space: 6 }) {
+        if (item.text.length > 0) {
+          RichStickerText({
+            text: item.text,
+            fontSize: 15.5,
+            lineHeight: 24,
+            fontColor: '#101625',
+            stickerScale: 1.32
+          })
+        }
+        if (item.widget !== null) {
+          this.widgetActionRow(item.widget!)
+        }
+        if (item.permCard !== null) {
+          this.permissionCardInline(item.permCard!)
+        }
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .constraintSize({ maxWidth: '90%' })
+    }
+  }
+
+  // ==================== 你的卡片半屏预览（保留完整加桌能力） ====================
 
   @Builder
   private yourWidgetSheet(w: WidgetDsl) {
@@ -424,12 +896,11 @@ export struct ChatTab {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#33000000')
+        .backgroundColor('rgba(0,0,0,0.25)')
         .onClick(() => {
           this.sheetWidget = null;
         })
       Column() {
-        // 半屏把手
         Row()
           .width(38).height(4).borderRadius(2)
           .backgroundColor('#D6D3D1')
@@ -437,12 +908,12 @@ export struct ChatTab {
 
         Row() {
           Row({ space: 6 }) {
-            SparklesIcon({ color: PinTokens.accent, dim: 16, strokeW: 2 })
-            Text('PinCat').fontSize(12).fontWeight(FontWeight.Medium).fontColor(PinTokens.textSecondary)
+            SparklesIcon({ color: this.theme().accent, dim: 16, strokeW: 2 })
+            Text('PinCat').fontSize(12).fontWeight(FontWeight.Medium).fontColor('#8B93A2')
           }
           Blank()
           Row() {
-            CloseIcon({ color: PinTokens.textSecondary, dim: 20, strokeW: 2 })
+            CloseIcon({ color: '#8B93A2', dim: 20, strokeW: 2 })
           }
           .width(32).height(32)
           .justifyContent(FlexAlign.Center)
@@ -456,417 +927,393 @@ export struct ChatTab {
         Text('Your widget')
           .fontSize(24)
           .fontWeight(FontWeight.Bold)
-          .fontColor(PinTokens.textPrimary)
+          .fontColor('#101625')
           .margin({ top: 6 })
           .width('88%')
         Text('Check your cards any time in PinCat.')
           .fontSize(12)
-          .fontColor(PinTokens.textSecondary)
+          .fontColor('#8B93A2')
           .margin({ top: 6, bottom: 20 })
           .width('88%')
 
-        // 居中深紫大卡片预览
         Column() {
           WidgetPreview({ dsl: w, compact: false, showPinHint: false })
-            .width('72%')
+            .width(w.template === 'journal_sticker' ? '88%' : '72%')
         }
         .id('pincard_sheet_preview')
         .width('100%')
         .alignItems(HorizontalAlign.Center)
 
-        // 轮播圆点
         Row({ space: 5 }) {
-          Circle().width(6).height(6).backgroundColor(PinTokens.textPrimary)
-          Circle().width(6).height(6).backgroundColor('#D6D3D1')
-          Circle().width(6).height(6).backgroundColor('#D6D3D1')
+          Circle().width(6).height(6).fill('#101625')
+          Circle().width(6).height(6).fill('#D6D3D1')
+          Circle().width(6).height(6).fill('#D6D3D1')
         }
         .margin({ top: 24, bottom: 20 })
 
-        // 截图目标必须是可见组件（不可见时 componentSnapshot.get 报 100001，加桌直接中止）：
-        // 把 previewId 直接指向可见大卡片容器，加桌弹窗与缩放动画就用这张真实卡片
         PinToDesktopButton({
           widgetId: w.widgetId,
           widgetSize: w.size,
           bundleName: this.bundleName,
           dsl: w,
           previewId: 'pincard_sheet_preview',
-          label: 'Add widget',
+          label: '添加至主屏幕',
           filled: true
         })
-          .width('88%')
-          .margin({ bottom: 28 })
+          .width('86%')
+          .margin({ bottom: 10 })
+        JournalPushButton({
+          widgetId: w.widgetId,
+          buttonText: w.template === 'journal_sticker' ? '立即推到主屏幕（更新桌面卡片）' : '推送到桌面已有卡片'
+        })
+          .margin({ bottom: 8 })
+        Text('在 Widgets 页查看 ›')
+          .fontSize(13)
+          .fontColor('#8B93A2')
+          .padding({ top: 8, bottom: 14, left: 20, right: 20 })
+          .onClick(() => {
+            this.sheetWidget = null;
+            this.onSwitchTab(1);
+          })
       }
       .width('100%')
-      .backgroundColor(PinTokens.bgPage)
+      .backgroundColor('#FFFFFF')
       .borderRadius({ topLeft: 28, topRight: 28 })
-      .alignItems(HorizontalAlign.Center)
     }
     .width('100%')
     .height('100%')
   }
 
-  @Builder
-  private permissionCardInline(perm: PermissionCardData) {
-    Column({ space: 10 }) {
-      Row() {
-        Text('PinCat wants access').fontSize(15).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
-        Blank()
-        CloseIcon({ color: PinTokens.textSecondary, dim: 18, strokeW: 2 })
-          .onClick(() => {
-            this.bubbles = this.bubbles.filter((b: ChatBubble) => b.permCard !== perm);
-          })
-      }
-      .width('100%')
-      Text(perm.reason).fontSize(14).fontColor(PinTokens.textSecondary)
-      Row({ space: 8 }) {
-        ForEach(perm.permissions, (p: string) => {
-          Text(p === 'health' ? 'Health' : (p === 'calendar' ? 'Calendar' : 'Location'))
-            .fontSize(11)
-            .padding({ left: 8, right: 8, top: 5, bottom: 5 })
-            .backgroundColor(PinTokens.bgWarmSoft)
-            .borderRadius(10)
-          .fontColor('#1C1A19')
-        }, (p: string) => p)
-      }
-      Button('Connect')
-        .fontSize(13)
-        .height(30)
-        .backgroundColor('#1C1A19')
-        .fontColor('#FFFFFF')
-        .borderRadius(15)
-        .onClick(() => this.grantPermission(perm.permissions))
-    }
-    .width('100%')
-    .padding(14)
-    .backgroundColor(PinTokens.bgCard)
-    .borderRadius(22)
-    .shadow({ radius: 20, color: '#0F000000', offsetX: 0, offsetY: 8 })
-    .margin({ top: 10 })
-  }
+  // ==================== 设置浮层（保留完整 LLM 配置） ====================
 
   @Builder
-  private bubbleRow(item: ChatBubble) {
-    if (item.role === 'user') {
-      Row() {
-        Blank()
-        Text(item.text)
-          .fontSize(14)
-          .fontColor('#FFFFFF')
-          .padding({ left: 15, right: 15, top: 10, bottom: 10 })
-          .backgroundColor('#241E24')
-          .borderRadius(16)
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16 })
-    } else {
-      Column({ space: 6 }) {
-        if (item.text.length > 0) {
-          Text(item.text)
-            .fontSize(15)
-            .lineHeight(23)
-            .fontColor(PinTokens.textPrimary)
-            .width('100%')
-        }
-        if (item.widget !== null) {
-          this.widgetActionRow(item.widget!)
-        }
-        if (item.permCard !== null) {
-          this.permissionCardInline(item.permCard!)
-        }
-      }
-      .width('100%')
-      .alignItems(HorizontalAlign.Start)
-      .padding({ left: 16, right: 16 })
-    }
-  }
-
-  @Builder
-  private botPickerOverlay() {
-    Stack({ alignContent: Alignment.TopStart }) {
+  private settingsOverlay() {
+    Stack({ alignContent: Alignment.TopEnd }) {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor('#66000000')
+        .backgroundColor('rgba(0,0,0,0.08)')
         .onClick(() => {
-          this.showBotSheet = false;
+          this.showSettings = false;
         })
-      Column({ space: 12 }) {
+
+      Column({ space: 10 }) {
         Row() {
-          Text('切换 Bot')
-            .fontSize(17)
-            .fontWeight(FontWeight.Bold)
-            .fontColor('#1C1A19')
+          Text('AI 连接设置').fontSize(14).fontWeight(FontWeight.Bold).fontColor('#101625')
           Blank()
-          CloseIcon({ color: '#71717A', dim: 20, strokeW: 2.2 })
+          Row({ space: 6 }) {
+            Text('模拟').fontSize(12).fontColor(this.mockMode ? '#101625' : '#9AA3B2')
+            Toggle({ type: ToggleType.Switch, isOn: !this.mockMode })
+              .selectedColor('#3BB273')
+              .onChange((on: boolean) => {
+                this.mockMode = !on;
+                this.saveLlmSettings();
+              })
+            Text('在线').fontSize(12).fontColor(this.mockMode ? '#9AA3B2' : '#101625')
+          }
         }
         .width('100%')
-        .margin({ bottom: 4 })
 
-        Text('不同 Bot 负责不同场景，总控 PinCat 会自动协调。')
-          .fontSize(13)
-          .fontColor('#71717A')
-          .width('100%')
-          .margin({ bottom: 6 })
-
-        ForEach(['all', 'bot_habit', 'bot_fitness', 'bot_weather', 'bot_calendar', 'bot_cat'], (id: string) => {
-          Row({ space: 12 }) {
-            BotCharacter({ botId: id === 'all' ? 'bot_weather' : id, dim: 40 })
-            Column({ space: 3 }) {
-              Text(id === 'all' ? 'PinCat（总控）' : (id === 'bot_habit' ? 'Pip' : (id === 'bot_fitness' ? 'Milo' : botById(id).name)))
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#1C1A19')
-              Text(id === 'all' ? '综合协调所有 Bot 与卡片' : botById(id).tagline)
-                .fontSize(13)
-                .fontColor('#71717A')
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
-            if (this.selectedBotId === id) {
-              Text('✓')
-                .fontSize(16)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#7C3AED')
-            }
-          }
-          .width('100%')
-          .padding(12)
-          .backgroundColor(this.selectedBotId === id ? '#F3EEFF' : '#F8F7F5')
-          .borderRadius(16)
-          .onClick(() => {
-            this.selectedBotId = id;
-            this.showBotSheet = false;
-          })
-        }, (id: string) => id)
+        if (!this.mockMode) {
+          Button('使用局域网测试模型 (group/auto)')
+            .fontSize(11)
+            .height(30)
+            .width('100%')
+            .backgroundColor('#EEF5FF')
+            .fontColor('#2E7CD6')
+            .borderRadius(12)
+            .onClick(() => {
+              this.baseUrl = 'http://192.168.31.227:3425/v1';
+              this.model = 'group/auto';
+              this.saveLlmSettings();
+            })
+          TextInput({ text: this.baseUrl, placeholder: 'Base URL' })
+            .fontSize(13)
+            .fontColor('#101625')
+            .backgroundColor('#F5F6F8')
+            .borderRadius(10)
+            .height(38)
+            .onChange((v: string) => {
+              this.baseUrl = v;
+              this.saveLlmSettings();
+            })
+          TextInput({ text: this.apiKey, placeholder: 'API Key' })
+            .type(InputType.Password)
+            .fontSize(13)
+            .fontColor('#101625')
+            .backgroundColor('#F5F6F8')
+            .borderRadius(10)
+            .height(38)
+            .onChange((v: string) => {
+              this.apiKey = v;
+              this.saveLlmSettings();
+            })
+          TextInput({ text: this.model, placeholder: 'Model' })
+            .fontSize(13)
+            .fontColor('#101625')
+            .backgroundColor('#F5F6F8')
+            .borderRadius(10)
+            .height(38)
+            .onChange((v: string) => {
+              this.model = v;
+              this.saveLlmSettings();
+            })
+        } else {
+          Text('当前使用本地模拟脚本，无需 Key 即可体验建卡、打卡与提醒。')
+            .fontSize(12)
+            .lineHeight(18)
+            .fontColor('#8B93A2')
+            .width('100%')
+        }
       }
       .width('88%')
-      .padding(20)
+      .padding(16)
+      .margin({ top: 62, right: 14 })
       .backgroundColor('#FFFFFF')
-      .borderRadius(26)
-      .margin({ left: 22, top: 90 })
-      .shadow({ radius: 30, color: '#33000000', offsetY: 10 })
+      .borderRadius(22)
+      .border({ width: 1, color: '#F0F2F7' })
+      .shadow({ radius: 30, color: 'rgba(11,18,32,0.14)', offsetY: 10 })
+      .zIndex(60)
     }
     .width('100%')
     .height('100%')
   }
 
-  @Builder
-  private settingsPopover() {
-    Column({ space: 8 }) {
-      Row() {
-        Text('AI 连接').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
-        Blank()
-        Row({ space: 6 }) {
-          Text('模拟').fontSize(13).fontColor(this.mockMode ? PinTokens.textPrimary : PinTokens.textTertiary)
-          Toggle({ type: ToggleType.Switch, isOn: !this.mockMode })
-            .selectedColor(PinTokens.accent)
-            .onChange((on: boolean) => {
-              this.mockMode = !on;
-              this.saveLlmSettings();
-            })
-          Text('在线').fontSize(13).fontColor(this.mockMode ? PinTokens.textTertiary : PinTokens.textPrimary)
-        }
-      }
-      .width('100%')
-      if (!this.mockMode) {
-        Button('使用本机测试模型 (group/auto)')
-          .fontSize(11)
-          .height(30)
-          .width('100%')
-          .backgroundColor(PinTokens.accentSoft)
-          .fontColor(PinTokens.accent)
-          .borderRadius(12)
-          .onClick(() => {
-            this.baseUrl = 'http://192.168.31.227:3425/v1'; // 局域网调试：本机局域网 IP
-            this.model = 'group/auto';
-            this.saveLlmSettings();
-          })
-        TextInput({ text: this.baseUrl, placeholder: 'Base URL（如 http://192.168.31.227:3425/v1）' })
-          .fontSize(13)
-          .fontColor('#18181B')
-          .placeholderColor('#A1A1AA')
-          .backgroundColor('#F5F4F0')
-          .borderRadius(10)
-          .padding({ left: 10, right: 10 })
-          .height(36)
-          .onChange((v: string) => { this.baseUrl = v; this.saveLlmSettings(); })
-        TextInput({ text: this.apiKey, placeholder: 'API Key' })
-          .type(InputType.Password)
-          .fontSize(13)
-          .fontColor('#18181B')
-          .placeholderColor('#A1A1AA')
-          .backgroundColor('#F5F4F0')
-          .borderRadius(10)
-          .padding({ left: 10, right: 10 })
-          .height(36)
-          .onChange((v: string) => { this.apiKey = v; this.saveLlmSettings(); })
-        TextInput({ text: this.model, placeholder: 'Model（如 group/auto）' })
-          .fontSize(13)
-          .fontColor('#18181B')
-          .placeholderColor('#A1A1AA')
-          .backgroundColor('#F5F4F0')
-          .borderRadius(10)
-          .padding({ left: 10, right: 10 })
-          .height(36)
-          .onChange((v: string) => { this.model = v; this.saveLlmSettings(); })
-      }
-    }
-    .width('94%')
-    .padding(12)
-    .backgroundColor('#FFFFFF')
-    .borderRadius(16)
-    .shadow({ radius: 20, color: '#14000000', offsetY: 6 })
-    .margin({ top: 4, bottom: 4 })
-  }
-
-  @Builder
-  private bottomBar() {
-    Column({ space: 12 }) {
-      // 白色胶囊输入框（+ 号、占位文字、麦克风）
-      Row({ space: 10 }) {
-        PlusIcon({ color: '#8E8A86', dim: 20, strokeW: 2, trigger: this.plusTrigger })
-        TextInput({ text: this.inputDraft, placeholder: 'Message PinCat...' })
-          .layoutWeight(1)
-          .height(38)
-          .fontSize(14)
-          .fontColor('#1C1A19')
-          .placeholderColor('#A1A1AA')
-          .backgroundColor('#00000000')
-          .padding(0)
-          .enterKeyType(EnterKeyType.Send)
-          .onChange((v: string) => this.inputDraft = v)
-          .onSubmit(() => {
-            this.dismissKeyboard();
-            this.send(this.inputDraft);
-          })
-        if (this.inputDraft.trim().length > 0) {
-          Row() {
-            SendHorizontalIcon({
-              color: '#FFFFFF',
-              dim: 17,
-              strokeW: 2.2,
-              trigger: this.sendTrigger
-            })
-          }
-          .width(32)
-          .height(32)
-          .justifyContent(FlexAlign.Center)
-          .borderRadius(16)
-          .backgroundColor('#241E24')
-          .onClick(() => {
-            this.dismissKeyboard();
-            this.sendTrigger += 1;
-            this.send(this.inputDraft);
-          })
-        } else {
-          MicIcon({ color: '#8E8A86', dim: 20, strokeW: 2 })
-        }
-      }
-      .width('94%')
-      .height(52)
-      .padding({ left: 14, right: 14 })
-        .backgroundColor(PinTokens.bgCard)
-      .borderRadius(26)
-      .shadow({ radius: 16, color: '#0D000000', offsetX: 0, offsetY: 4 })
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Center)
-    .padding({ top: 6, bottom: 4 })
-    .backgroundColor(PinTokens.bgPage)
-  }
+  // ==================== 主构建：人格大厅（Bot 界面） 与 对话流（Chat 界面） ====================
 
   build() {
     Stack() {
-      Column() {
-        this.topBotBar()
-
-        List({ space: 14, scroller: this.listScroller }) {
-          ForEach(this.bubbles, (item: ChatBubble) => {
-            ListItem() {
-              this.bubbleRow(item)
-            }
-          }, (item: ChatBubble) => item.id)
-
-          if (this.streamingReply.length > 0) {
-            ListItem() {
-              Text(this.streamingReply).fontSize(15).padding({ left: 16, right: 16 })
-              .fontColor('#1C1A19')
-            }
-          }
-        }
+      this.ambienceBackground()
+      Column()
         .width('100%')
-        .layoutWeight(1)
-        .scrollBar(BarState.Off)
-        .onClick(() => {
-          this.dismissKeyboard();
-        })
+        .height('100%')
+        .backgroundColor('transparent')
 
-        // 快捷意图胶囊（只展示 3 个动态胶囊，更贴近方案）
-        Scroll() {
-          Row({ space: 8 }) {
-            ForEach(['Make a water tracker widget', '今日喝水卡片', '换个暖橙色'], (chip: string, index: number) => {
-              Text(chip)
-                .fontSize(13)
-                .fontColor('#4B4642')
-                .padding({ left: 14, right: 14, top: 9, bottom: 9 })
-                .backgroundColor('#FFFFFF')
-                .borderRadius(16)
-                .border({ width: 1, color: PinTokens.divider })
-                .onClick(() => {
-                  this.dismissKeyboard();
-                  this.send(index === 0 ? '帮我做个喝水卡片，每天8杯' : chip);
-                })
-            }, (chip: string) => chip)
-          }
-          .padding({ left: 16, right: 16 })
-        }
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
-        .width('100%')
-
-        this.bottomBar()
-      }
-      .width('100%')
-      .height('100%')
-      .linearGradient({
-        angle: 180,
-        colors: [['#F6F1FA', 0.0], ['#FBF9F6', 0.35], ['#FBF9F6', 1.0]]
-      })
-
-      // 点阵粒子 Thinking 覆盖层（参考视频：白底 + 中央点阵 + Thinking it through + 左上 Cancel）
-      if (this.thinking) {
+      if (this.screenMode === 'home') {
+        // ---------- Bot 人格大厅 ----------
         Column() {
           Row() {
-            Text('←')
-              .fontSize(18).fontColor(PinTokens.textPrimary)
-              .width(32)
-              .onClick(() => this.cancelThinking())
-            Text('Cancel').fontSize(13).fontColor(PinTokens.textPrimary)
-              .onClick(() => this.cancelThinking())
             Blank()
+            this.agentPill()
           }
           .width('100%')
-          .padding({ left: 16, top: 14 })
+          .padding({ top: 16, right: 18 })
 
-          Blank()
-          ThinkingParticles({
-            dim: 210,
-            label: this.thinkingTool === 'create_widget' ? '正在把想法变成卡片…'
-              : (this.thinkingTool === 'update_widget' ? '正在给卡片换个样子…'
-              : (this.thinkingTool === 'log_widget_progress' ? '正在记录你的进度…'
-              : (this.thinkingTool === 'request_system_permission' ? '正在准备授权…'
-              : 'Thinking it through')))
+          // 吉祥物区（键盘聚焦时缩小上移）
+          Column() {
+            PinMascot({ botId: this.selectedBotId, dim: 176, bobbing: true, hopTrigger: this.mascotHop })
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .scale({
+            x: this.composerFocused ? 0.56 : 1,
+            y: this.composerFocused ? 0.56 : 1
           })
-          Blank()
-          Blank()
+          .translate({ y: this.composerFocused ? -16 : 0 })
+          .animation({ duration: 300, curve: Curve.EaseInOut })
+          .onClick(() => {
+            this.dismissKeyboard();
+            this.dockOpen = false;
+          })
+
+          // 问候与台词（键盘升起时淡出收起）
+          Column({ space: 10 }) {
+            Text(this.theme().hello)
+              .fontSize(31)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#101625')
+              .letterSpacing(-0.6)
+              .width('100%')
+            Column() {
+              RichStickerText({
+                text: this.theme().blurb,
+                fontSize: 15.5,
+                lineHeight: 24,
+                fontColor: '#6E7787',
+                stickerScale: 1.32
+              })
+            }
+            .width('78%')
+            .alignItems(HorizontalAlign.Start)
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .padding({ left: 26, right: 24 })
+          .opacity(this.composerFocused ? 0 : 1)
+          .height(this.composerFocused ? 0 : 92)
+          .animation({ duration: 280, curve: Curve.EaseInOut })
+
+          // 当前 Bot 专属建议胶囊
+          if (!this.composerFocused) {
+            Scroll() {
+              Row({ space: 8 }) {
+                ForEach(this.theme().chips, (chip: QuickChip) => {
+                  Text(chip.label)
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#3A4252')
+                    .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                    .backgroundColor('rgba(255,255,255,0.78)')
+                    .borderRadius(999)
+                    .border({ width: 1, color: 'rgba(255,255,255,0.95)' })
+                    .onClick(() => {
+                      this.dismissKeyboard();
+                      this.send(chip.prompt);
+                    })
+                }, (chip: QuickChip) => `${this.selectedBotId}_${chip.label}`)
+              }
+              .padding({ left: 24, right: 24 })
+            }
+            .scrollable(ScrollDirection.Horizontal)
+            .scrollBar(BarState.Off)
+            .width('100%')
+            .height(42)
+            .margin({ top: 4, bottom: 14 })
+          }
+
+          this.composer()
+
+          Text('PinCat keeps your desktop growing · 对话生成动态卡片')
+            .fontSize(10.5)
+            .fontColor('#B9C1CE')
+            .margin({ top: 10, bottom: this.composerFocused ? 8 : 14 })
+            .opacity(this.composerFocused ? 0 : 1)
+            .height(this.composerFocused ? 0 : 'auto')
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#FDFCFB')
+      } else {
+        // ---------- Chat 对话流 ----------
+        Column() {
+          // 玻璃质感导航栏
+          Row() {
+            this.glassBtn('back')
+            Blank()
+            Column() {
+              PinMascot({ botId: this.selectedBotId, dim: 48, bobbing: false, hopTrigger: this.mascotHop })
+            }
+            .width(54)
+            .height(48)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .onClick(() => {
+              this.dockOpen = !this.dockOpen;
+            })
+            Blank()
+            Row({ space: 9 }) {
+              this.glassBtn('plus')
+              this.glassBtn('settings')
+            }
+          }
+          .width('100%')
+          .height(56)
+          .padding({ left: 14, right: 14 })
+
+          List({ space: 16, scroller: this.listScroller }) {
+            ForEach(this.bubbles, (item: ChatBubble) => {
+              ListItem() {
+                this.bubbleRow(item)
+              }
+            }, (item: ChatBubble) => item.id)
+
+            if (this.streamingReply.length > 0) {
+              ListItem() {
+                Column({ space: 2 }) {
+                  RichStickerText({
+                    text: this.streamingReply,
+                    fontSize: 15.5,
+                    lineHeight: 24,
+                    fontColor: '#101625',
+                    stickerScale: 1.32
+                  })
+                  if (this.sending) {
+                    Row()
+                      .width(3)
+                      .height(16)
+                      .borderRadius(1.5)
+                      .backgroundColor(this.cursorBright ? this.theme().accent : 'rgba(160,170,190,0.15)')
+                      .margin({ left: 2 })
+                  }
+                }
+                .alignItems(HorizontalAlign.Start)
+                .constraintSize({ maxWidth: '90%' })
+              }
+            }
+
+            if (this.thinking) {
+              ListItem() {
+                Row() {
+                  Row({ space: 8 }) {
+                    PulseDot({ color: this.theme().accent })
+                    Text(this.thinkingLabel())
+                      .fontSize(13.5)
+                      .fontColor('#93A0B4')
+                  }
+                  Blank()
+                  Text('Cancel')
+                    .fontSize(12)
+                    .fontColor('#9AA3B2')
+                    .padding({ left: 10, right: 4, top: 4, bottom: 4 })
+                    .onClick(() => this.cancelThinking())
+                }
+                .width('100%')
+                .padding({ left: 2, top: 2 })
+              }
+            }
+          }
+          .width('100%')
+          .layoutWeight(1)
+          .scrollBar(BarState.Off)
+          .padding({ left: 16, right: 16, top: 8, bottom: 12 })
+          .onClick(() => {
+            this.dismissKeyboard();
+            if (this.dockOpen) {
+              this.dockOpen = false;
+            }
+          })
+
+          // 对话页建议胶囊（非忙碌且非键盘输入时展示当前 Bot 快捷指令）
+          if (!this.sending && !this.composerFocused && this.inputDraft.length === 0) {
+            Scroll() {
+              Row({ space: 8 }) {
+                ForEach(this.theme().chips, (chip: QuickChip) => {
+                  Text(chip.label)
+                    .fontSize(12.5)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#4A5261')
+                    .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                    .backgroundColor('rgba(243,245,248,0.9)')
+                    .borderRadius(999)
+                    .border({ width: 1, color: '#EDF0F5' })
+                    .onClick(() => {
+                      this.dismissKeyboard();
+                      this.send(chip.prompt);
+                    })
+                }, (chip: QuickChip) => `chat_${this.selectedBotId}_${chip.label}`)
+              }
+              .padding({ left: 16, right: 16 })
+            }
+            .scrollable(ScrollDirection.Horizontal)
+            .scrollBar(BarState.Off)
+            .width('100%')
+            .height(38)
+            .margin({ bottom: 8 })
+          }
+
+          this.composer()
+          Row().height(12).width('100%')
+        }
+        .width('100%')
+        .height('100%')
       }
 
-      if (this.showBotSheet) {
-        this.botPickerOverlay()
+      // 右侧 Bot Dock（两种模式共用；对话页默认收起，点右缘拉手或顶部吉祥物拉出）
+      this.personaDock()
+
+      if (this.showSettings) {
+        this.settingsOverlay()
       }
       if (this.sheetWidget !== null) {
         this.yourWidgetSheet(this.sheetWidget!)
@@ -874,5 +1321,6 @@ export struct ChatTab {
     }
     .width('100%')
     .height('100%')
+    .backgroundColor('#FFFFFF')
   }
 }

@@ -2,6 +2,11 @@ import { WidgetDsl } from '../model/WidgetDsl';
 import { gradientForPreset, isDarkPreset } from '../../design/PinTokens';
 import { CatPortrait } from '../../design/CatPortrait';
 import { formatRemainText } from '../../pet/CatReminderService';
+import { JournalStickerCard, StickerGlyph } from '../sdui/JournalStickerCard';
+import { stickerForWidget } from '../sdui/SduiTemplates';
+import { WidgetRepository } from '../data/WidgetRepository';
+import { formBindingData, formProvider } from '@kit.FormKit';
+import { toBindingPayload } from '../sdui/ThemePalette';
 
 /**
  * App 内卡片预览：与桌面 SDUI 同源 DSL。
@@ -12,6 +17,31 @@ export struct WidgetPreview {
   @Prop compact: boolean = false;
   @Prop showPinHint: boolean = false;
   @Prop forceSquare: boolean = false;
+  @Prop isWidgetCard: boolean = false;
+
+  private async handleJournalToggle(updatedTasksJson: string, current: number, target: number): Promise<void> {
+    if (this.dsl === null) {
+      return;
+    }
+    const updated: WidgetDsl = JSON.parse(JSON.stringify(this.dsl)) as WidgetDsl;
+    updated.data.tasksJson = updatedTasksJson;
+    updated.data.current = current;
+    updated.data.target = target;
+    this.dsl = updated;
+    try {
+      const repo = WidgetRepository.getInstance(this.getUIContext().getHostContext()!);
+      await repo.saveWidget(updated);
+      const formIds = await repo.getBoundFormIds(updated.widgetId);
+      if (formIds.length > 0) {
+        const binding = formBindingData.createFormBindingData(toBindingPayload(updated));
+        for (let i = 0; i < formIds.length; i++) {
+          formProvider.updateForm(formIds[i], binding).catch(() => {});
+        }
+      }
+    } catch (e) {
+      // 忽略落库异常，预览状态已即时更新
+    }
+  }
 
   private fg(): string {
     return isDarkPreset(this.dsl?.theme.preset ?? 'plum_glass') ? '#FFFFFF' : '#1C1917';
@@ -22,15 +52,53 @@ export struct WidgetPreview {
   }
 
   build() {
-    if (this.dsl !== null) {
+    if (this.dsl !== null && this.dsl!.template === 'journal_sticker') {
       Column() {
-        // 标题行
-        Row() {
+        JournalStickerCard({
+          widgetId: this.dsl!.widgetId,
+          title: this.dsl!.title,
+          tasksJson: this.dsl!.data.tasksJson,
+          weatherTitle: this.dsl!.data.weatherTitle,
+          weatherIcon: this.dsl!.data.weatherIcon,
+          leadText: this.dsl!.data.leadText,
+          planText: this.dsl!.data.planText,
+          laterText: this.dsl!.data.laterText,
+          preset: this.dsl!.theme.preset,
+          isWidgetCard: this.isWidgetCard,
+          interactive: !this.compact,
+          forceWide: !this.forceSquare && this.dsl!.size === '2x4',
+          lockedWide: true,
+          onToggle: (j: string, c: number, t: number) => {
+            this.handleJournalToggle(j, c, t);
+          }
+        })
+      }
+      .width('100%')
+      .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)
+      .clip(true)
+      .borderRadius(this.compact ? 24 : 30)
+      .linearGradient({
+        angle: 180,
+        colors: this.dsl!.theme.preset === 'sunset_paper'
+          ? [['#FFFDF8', 0.0], ['#FFF1C8', 0.52], ['#FFD08B', 1.0]]
+          : gradientForPreset(this.dsl!.theme.preset, this.dsl!.theme.accentColor)
+      })
+      .shadow({ radius: 20, color: '#1A8A5A0B', offsetX: 0, offsetY: 8 })
+      .hitTestBehavior(this.compact ? HitTestMode.None : HitTestMode.Default)
+    } else if (this.dsl !== null) {
+      Column() {
+        // 标题行（带手绘贴纸，与桌面卡片完全一致）
+        Row({ space: 6 }) {
+          StickerGlyph({
+            stickerKey: stickerForWidget(this.dsl!.botId, this.dsl!.title, this.dsl!.template),
+            dim: this.compact ? 18 : 22
+          })
           Text(this.dsl!.title)
             .fontSize(this.compact ? 15 : 17)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.fg())
             .maxLines(1)
+            .layoutWeight(1)
           Blank()
           if (this.dsl!.template === 'brief_insight') {
             Text('AI')
@@ -66,12 +134,20 @@ export struct WidgetPreview {
             .width('100%')
             .alignItems(VerticalAlign.Center)
           } else if (this.dsl!.template === 'brief_insight') {
-            Text(this.dsl!.data.insight)
-              .fontSize(this.compact ? 14 : 16)
-              .fontColor(this.fg())
-              .maxLines(3)
-              .lineHeight(22)
-              .width('100%')
+            Row({ space: 6 }) {
+              StickerGlyph({
+                stickerKey: stickerForWidget(this.dsl!.botId, this.dsl!.title, 'brief_insight'),
+                dim: this.compact ? 18 : 22
+              })
+              Text(this.dsl!.data.insight)
+                .fontSize(this.compact ? 14 : 16)
+                .fontColor(this.fg())
+                .maxLines(3)
+                .lineHeight(22)
+                .layoutWeight(1)
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Top)
           } else {
             Row() {
               Text(`${this.dsl!.data.current}`)

@@ -4,6 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   createDefaultWidget,
   normalizeWidgetDsl,
+  defaultJournalItemsJson,
   WidgetDsl,
   WidgetPatch,
   WidgetTemplate
@@ -136,25 +137,58 @@ export class ToolCallExecutor {
       remindTimes = ['08:00', '12:00', '18:00'];
     }
 
+    const isJournal = template === 'journal_sticker';
+    let preset = strField(args, 'theme_preset', isJournal ? 'sunset_paper' : 'plum_glass');
+    if (isJournal && preset === 'plum_glass') {
+      preset = 'sunset_paper';
+    }
+
+    // 若模型传了自定义 tasks（字符串数组），转换为手帐事项；未传则用示例手帐事项
+    let tasksJson = defaults.data.tasksJson;
+    if (isJournal) {
+      const rawTasks = args['tasks'];
+      if (rawTasks !== undefined && Array.isArray(rawTasks)) {
+        const arr = rawTasks as Object[];
+        const items: Object[] = [];
+        for (let i = 0; i < arr.length && i < 10; i++) {
+          if (typeof arr[i] === 'string' && (arr[i] as string).trim().length > 0) {
+            const t: Record<string, Object> = {
+              'id': `j_${i}`,
+              'label': (arr[i] as string).substring(0, 12),
+              'icon': i % 3 === 0 ? 'phone' : (i % 3 === 1 ? 'sneaker' : 'note'),
+              'done': false,
+              'time': '',
+              'group': i < 2 ? 'plan' : 'later'
+            };
+            items.push(t);
+          }
+        }
+        if (items.length > 0) {
+          tasksJson = JSON.stringify(items);
+        }
+      }
+    }
+
     // 先走一遍统一 JSON Schema 校验（含模板尺寸强约束、主题别名映射、色值校验、标题长度收敛）
     const candidate: Record<string, Object> = {
       'widget_id': newId,
       'bot_id': botId,
       'template': template,
       'size': strField(args, 'size', defaults.size),
-      'title': strField(args, 'title', '新卡片'),
+      'title': strField(args, 'title', isJournal ? '今日手帐' : '新卡片'),
       'theme': {
-        'preset': strField(args, 'theme_preset', 'plum_glass'),
+        'preset': preset,
         'accent_color': strField(args, 'accent_color', '')
       } as Record<string, Object>,
       'data': {
         'source': dataSource,
-        'current': 0,
-        'target': Math.max(1, numField(args, 'target', botId === 'bot_cat' ? Math.max(1, remindTimes.length) : (template === 'ring_counter' ? 8 : defaults.data.target))),
-        'unit': strField(args, 'unit', botId === 'bot_cat' ? '顿' : '次'),
+        'current': isJournal ? 0 : 0,
+        'target': isJournal ? 5 : Math.max(1, numField(args, 'target', botId === 'bot_cat' ? Math.max(1, remindTimes.length) : (template === 'ring_counter' ? 8 : defaults.data.target))),
+        'unit': isJournal ? '件' : strField(args, 'unit', botId === 'bot_cat' ? '顿' : '次'),
         'reset_cycle': strField(args, 'reset_cycle', 'daily'),
         'trend_values': [0, 0, 0, 0, 0, 0, 0],
-        'feed_times': remindTimes
+        'feed_times': remindTimes,
+        'tasks_json': isJournal ? tasksJson : defaultJournalItemsJson()
       } as Record<string, Object>,
       'action': {
         'type': 'increment',
@@ -177,7 +211,9 @@ export class ToolCallExecutor {
         'unit': dsl.data.unit, 'reset_cycle': dsl.data.resetCycle, 'subtitle': dsl.data.subtitle,
         'insight': dsl.data.insight, 'trend_values': dsl.data.trendValues,
         'feed_times': dsl.data.feedTimes, 'next_trigger_at': dsl.data.nextTriggerAt,
-        'reminder_ids': dsl.data.reminderIds
+        'reminder_ids': dsl.data.reminderIds, 'tasks_json': dsl.data.tasksJson,
+        'weather_title': dsl.data.weatherTitle, 'weather_icon': dsl.data.weatherIcon,
+        'lead_text': dsl.data.leadText, 'plan_text': dsl.data.planText, 'later_text': dsl.data.laterText
       };
       const rootObj: Record<string, Object> = {
         'widget_id': dsl.widgetId, 'bot_id': dsl.botId, 'template': dsl.template, 'size': dsl.size,

@@ -19,6 +19,18 @@ export interface ThemePalette {
  */
 export function resolveThemePalette(preset: string, accentOverride: string): ThemePalette {
   switch (preset as ThemePreset) {
+    case 'sunset_paper':
+      return {
+        bgStart: '#FFFDF8',
+        bgEnd: '#FFD08B',
+        cardBg: '#40FFFFFF',
+        textPrimary: '#2F2A25',
+        textSecondary: '#7E756B',
+        accent: '#D48B1C',
+        trackColor: '#33D48B1C',
+        buttonBg: '#D48B1C',
+        buttonText: '#FFFFFF'
+      };
     case 'warm_orange':
       return {
         bgStart: '#FFF3E0',
@@ -118,6 +130,12 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     'step': dsl.action.step,
     'nextTriggerAt': dsl.data.nextTriggerAt,
     'nextTriggerText': dsl.data.nextTriggerAt > 0 ? formatRemainText(dsl.data.nextTriggerAt - Date.now()) : '',
+    'tasksJson': dsl.data.tasksJson,
+    'weatherTitle': dsl.data.weatherTitle,
+    'weatherIcon': dsl.data.weatherIcon,
+    'leadText': dsl.data.leadText,
+    'planText': dsl.data.planText,
+    'laterText': dsl.data.laterText,
     'updatedAt': Date.now()
   };
   const keys = Object.keys(extraFields);

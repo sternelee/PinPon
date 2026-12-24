@@ -43,6 +43,14 @@
     {
       "name": "perm_reason_location",
       "value": "用于获取本地位置以提供天气与通勤提醒"
+    },
+    {
+      "name": "widget_name_journal",
+      "value": "PinCat 手帐"
+    },
+    {
+      "name": "widget_desc_journal",
+      "value": "Day to Day 手绘贴纸手帐，点一下事项就能划线打勾"
     }
   ]
 }

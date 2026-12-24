@@ -3,10 +3,10 @@
  * 端侧所有卡片数据落库、上屏渲染前都必须先经过 normalizeWidgetDsl 兜底校验。
  */
 
-export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight';
+export type WidgetTemplate = 'ring_counter' | 'quick_metric' | 'trend_bars' | 'brief_insight' | 'journal_sticker';
 export type WidgetSize = '2x2' | '2x4';
 export type ThemePreset =
-  'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white';
+  'plum_glass' | 'warm_orange' | 'minimal_gray' | 'midnight_blue' | 'forest_green' | 'cream_white' | 'sunset_paper';
 
 export interface WidgetThemeSpec {
   preset: ThemePreset;
@@ -25,6 +25,12 @@ export interface WidgetDataSpec {
   feedTimes: string[];      // 定时喂食时间点（如 ["08:00","12:00","18:00"]）
   nextTriggerAt: number;    // 下一次喂食毫秒时间戳
   reminderIds: number[];    // 已注册的系统代理提醒 ID（用于取消/重排）
+  tasksJson: string;        // 手帐事项 JSON 数组（journal_sticker 模板使用）
+  weatherTitle: string;     // 天气词（如「晴天」）
+  weatherIcon: string;      // 天气贴纸 key（如 sun / rain）
+  leadText: string;         // 正文引导词（如「今天是」）
+  planText: string;         // 计划引导词（如「还有：」）
+  laterText: string;        // 备忘引导词（如「别忘了：」）
 }
 
 export interface WidgetActionSpec {
@@ -43,10 +49,10 @@ export interface WidgetDsl {
   action: WidgetActionSpec;
 }
 
-const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight'];
+const TEMPLATES: string[] = ['ring_counter', 'quick_metric', 'trend_bars', 'brief_insight', 'journal_sticker'];
 const SIZES: string[] = ['2x2', '2x4'];
 const PRESETS: string[] = [
-  'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white'
+  'plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'
 ];
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 const MAX_TREND_POINTS = 7;
@@ -130,7 +136,122 @@ function normalizeTemplate(raw: string): WidgetTemplate {
   return 'ring_counter';
 }
 
+export interface JournalItem {
+  id: string;
+  label: string;
+  icon: string;
+  done: boolean;
+  time: string;
+  group: string; // 'plan' | 'later' | 'done'（done 组仅在底部已办汇总中展示）
+}
+
+export function defaultJournalItemsJson(): string {
+  const list: JournalItem[] = [
+    { id: 'j_done_0', label: '做完幻灯片', icon: 'note', done: true, time: '', group: 'done' },
+    { id: 'j_plan_1', label: '给妈妈打电话', icon: 'phone', done: false, time: '', group: 'plan' },
+    { id: 'j_plan_2', label: '跑步', icon: 'sneaker', done: false, time: '', group: 'plan' },
+    { id: 'j_later_1', label: '给丽娜的礼物', icon: 'gift', done: false, time: '', group: 'later' },
+    { id: 'j_later_2', label: '牙医', icon: 'tooth', done: false, time: '15:00', group: 'later' }
+  ];
+  return JSON.stringify(list);
+}
+
+export function parseJournalItems(tasksJson: string): JournalItem[] {
+  if (!tasksJson || tasksJson.trim().length === 0) {
+    return [];
+  }
+  try {
+    const arr = JSON.parse(tasksJson) as Object[];
+    if (!Array.isArray(arr)) {
+      return [];
+    }
+    const out: JournalItem[] = [];
+    for (let i = 0; i < arr.length && i < 12; i++) {
+      const obj = arr[i] as Record<string, Object>;
+      if (!obj || typeof obj !== 'object') {
+        continue;
+      }
+      const labelRaw = obj['label'];
+      const label = typeof labelRaw === 'string' ? labelRaw.trim() : '';
+      if (label.length === 0) {
+        continue;
+      }
+      const idRaw = obj['id'];
+      const iconRaw = obj['icon'];
+      const timeRaw = obj['time'];
+      const groupRaw = obj['group'];
+      const doneRaw = obj['done'];
+      out.push({
+        id: typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : `j_${i}`,
+        label: label.length > 14 ? label.substring(0, 14) : label,
+        icon: typeof iconRaw === 'string' && iconRaw.length > 0 ? iconRaw : 'note',
+        done: doneRaw === true,
+        time: typeof timeRaw === 'string' ? timeRaw : '',
+        group: typeof groupRaw === 'string' && groupRaw.length > 0 ? groupRaw : 'plan'
+      });
+    }
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+function countDoneItems(items: JournalItem[]): number {
+  let n = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].done) {
+      n++;
+    }
+  }
+  return n;
+}
+
+export interface JournalToggleResult {
+  json: string;
+  current: number;
+  target: number;
+}
+
+/** 切换指定事项完成状态并同步 current/target；taskId 为空时循环切换第一个未完成任务（全完成则全部重置） */
+export function toggleJournalTasksJson(tasksJson: string, taskId: string): JournalToggleResult {
+  const items = parseJournalItems(tasksJson);
+  if (items.length === 0) {
+    const r: JournalToggleResult = { json: defaultJournalItemsJson(), current: 1, target: 5 };
+    return r;
+  }
+  let hit = false;
+  if (taskId.length > 0) {
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].id === taskId) {
+        items[i].done = !items[i].done;
+        hit = true;
+        break;
+      }
+    }
+  }
+  if (!hit) {
+    let toggled = false;
+    for (let i = 0; i < items.length; i++) {
+      if (!items[i].done) {
+        items[i].done = true;
+        toggled = true;
+        break;
+      }
+    }
+    if (!toggled) {
+      for (let i = 0; i < items.length; i++) {
+        items[i].done = false;
+      }
+    }
+  }
+  const r: JournalToggleResult = { json: JSON.stringify(items), current: countDoneItems(items), target: Math.max(1, items.length) };
+  return r;
+}
+
 function normalizeSize(raw: string, template: WidgetTemplate): WidgetSize {
+  if (template === 'journal_sticker') {
+    return raw === '2x2' ? '2x2' : '2x4';
+  }
   if (SIZES.indexOf(raw) >= 0) {
     // 模板与尺寸强绑定，避免 2x4 模板塞进 2x2 导致截断
     if (template === 'trend_bars' || template === 'brief_insight') {
@@ -152,28 +273,33 @@ function normalizePreset(raw: string): ThemePreset {
   if (raw === 'minimal_mist') {
     return 'minimal_gray';
   }
+  if (raw === 'sunset_orange_paper' || raw === 'journal' || raw === 'day_to_day') {
+    return 'sunset_paper';
+  }
   if (PRESETS.indexOf(raw) >= 0) {
     return raw as ThemePreset;
   }
   return 'plum_glass';
 }
 
-export function createDefaultWidget(widgetId: string, template: WidgetTemplate = 'ring_counter'): WidgetDsl {
-  const isWide = template === 'trend_bars' || template === 'brief_insight';
+export function createDefaultWidget(widgetId: string, template: WidgetTemplate = 'ring_counter', sizeOverride?: string): WidgetDsl {
+  const isJournal = template === 'journal_sticker';
+  const isWide = template === 'trend_bars' || template === 'brief_insight' || (isJournal && sizeOverride !== '2x2');
   const defaultTitle = template === 'ring_counter' ? '喝水打卡'
     : (template === 'quick_metric' ? '今日打卡'
-    : (template === 'trend_bars' ? '阅读趋势' : '今日简报'));
+    : (template === 'journal_sticker' ? '今日手帐'
+    : (template === 'trend_bars' ? '阅读趋势' : '今日简报')));
   const defaultUnit = template === 'ring_counter' ? '杯'
     : (template === 'trend_bars' ? '页' : (template === 'brief_insight' ? '条' : '次'));
   return {
     widgetId: widgetId,
     botId: 'bot_habit',
     template: template,
-    size: isWide ? '2x4' : '2x2',
+    size: sizeOverride === '2x2' || sizeOverride === '2x4' ? sizeOverride as WidgetSize : (isWide ? '2x4' : '2x2'),
     title: defaultTitle,
     theme: {
-      preset: 'plum_glass',
-      accentColor: '#D946EF'
+      preset: isJournal ? 'sunset_paper' : 'plum_glass',
+      accentColor: isJournal ? '#D48B1C' : '#D946EF'
     },
     data: {
       source: 'manual',
@@ -186,7 +312,13 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
       trendValues: [2, 4, 3, 6, 5, 7, 4],
       feedTimes: [],
       nextTriggerAt: 0,
-      reminderIds: []
+      reminderIds: [],
+      tasksJson: defaultJournalItemsJson(),
+      weatherTitle: '晴天',
+      weatherIcon: 'sun',
+      leadText: '今天是',
+      planText: '还有：',
+      laterText: '别忘了：'
     },
     action: {
       type: 'increment',
@@ -254,7 +386,13 @@ export function normalizeWidgetDsl(rawJson: string, fallbackWidgetId: string): W
       trendValues: readStringArray(dataRaw, 'trend_values'),
       feedTimes: readStrList(dataRaw, 'feed_times'),
       nextTriggerAt: readNumber(dataRaw, 'next_trigger_at', 0),
-      reminderIds: readNumList(dataRaw, 'reminder_ids')
+      reminderIds: readNumList(dataRaw, 'reminder_ids'),
+      tasksJson: readString(dataRaw, 'tasks_json', base.data.tasksJson),
+      weatherTitle: readString(dataRaw, 'weather_title', base.data.weatherTitle),
+      weatherIcon: readString(dataRaw, 'weather_icon', base.data.weatherIcon),
+      leadText: readString(dataRaw, 'lead_text', base.data.leadText),
+      planText: readString(dataRaw, 'plan_text', base.data.planText),
+      laterText: readString(dataRaw, 'later_text', base.data.laterText)
     },
     action: {
       type: readString(actionRaw, 'type', 'increment'),

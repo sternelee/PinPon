@@ -1,4 +1,6 @@
 import { relationalStore } from '@kit.ArkData';
+import { formBindingData, formProvider } from '@kit.FormKit';
+import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import {
   createDefaultWidget,
@@ -6,8 +8,10 @@ import {
   ThemePreset,
   WidgetDsl,
   WidgetPatch,
-  WidgetTemplate
+  WidgetTemplate,
+  toggleJournalTasksJson
 } from '../model/WidgetDsl';
+import { toBindingPayload } from '../sdui/ThemePalette';
 
 const DB_NAME = 'pincard_widget.db';
 const TABLE_WIDGETS = 'widgets';
@@ -88,7 +92,13 @@ function toStorageJson(dsl: WidgetDsl): string {
       'trend_values': dsl.data.trendValues,
       'feed_times': dsl.data.feedTimes,
       'next_trigger_at': dsl.data.nextTriggerAt,
-      'reminder_ids': dsl.data.reminderIds
+      'reminder_ids': dsl.data.reminderIds,
+      'tasks_json': dsl.data.tasksJson,
+      'weather_title': dsl.data.weatherTitle,
+      'weather_icon': dsl.data.weatherIcon,
+      'lead_text': dsl.data.leadText,
+      'plan_text': dsl.data.planText,
+      'later_text': dsl.data.laterText
     } as Record<string, Object>,
     'action': {
       'type': dsl.action.type,
@@ -196,6 +206,9 @@ export class WidgetRepository {
   async bindForm(formId: string, widgetId: string, template: WidgetTemplate = 'ring_counter'): Promise<WidgetDsl> {
     const store = await this.getStore();
     let targetId = widgetId;
+    if (targetId.length === 0 && template === 'journal_sticker') {
+      targetId = `w_journal_${Date.now().toString(36)}`;
+    }
     if (targetId.length === 0) {
       // 从系统卡片图库直接添加时不带业务参数：优先绑定与容器尺寸匹配的已有卡片，保证上屏即真实数据且模板适配尺寸
       const wantWide = template === 'trend_bars' || template === 'brief_insight';
@@ -273,7 +286,7 @@ export class WidgetRepository {
    * 卡片静默 +1 / toggle / refresh：事务内读-改-写，返回最新 DSL 供 updateForm 局部刷新。
    */
   async applyActionByFormId(formId: string, action: string, stepFallback: number,
-    memoryWidgetId: string = ''): Promise<WidgetDsl | null> {
+    memoryWidgetId: string = '', taskId: string = ''): Promise<WidgetDsl | null> {
     const widgetId = await this.resolveWidgetId(formId, memoryWidgetId);
     if (widgetId.length === 0) {
       return null;
@@ -289,6 +302,15 @@ export class WidgetRepository {
       }
       if (action === 'refresh') {
         // 预留天气 / 日程等远端数据源拉取入口，目前直接回写最新时间戳触发刷新
+        await this.saveWidget(current);
+        store.commit();
+        return current;
+      }
+      if (action === 'toggle_journal_task') {
+        const res = toggleJournalTasksJson(current.data.tasksJson, taskId);
+        current.data.tasksJson = res.json;
+        current.data.current = res.current;
+        current.data.target = res.target;
         await this.saveWidget(current);
         store.commit();
         return current;
@@ -446,6 +468,85 @@ export class WidgetRepository {
   /**
    * 严格增量 Patch：仅合并非空字段，保留 current 当前进度，再统一过一遍 Schema 校验。
    */
+  /** 把任意已有卡片转换/重置为手帐样式（保留 widgetId，若桌面已上屏会同步刷新） */
+  async convertToJournal(widgetId: string, sizeOverride: string = ''): Promise<WidgetDsl | null> {
+    const existing = await this.getWidget(widgetId);
+    const base = createDefaultWidget(widgetId, 'journal_sticker', sizeOverride === '2x2' || sizeOverride === '2x4' ? sizeOverride : undefined);
+    if (existing !== null) {
+      base.botId = existing.botId;
+      if (sizeOverride !== '2x2' && sizeOverride !== '2x4') {
+        base.size = existing.size === '2x2' ? '2x2' : '2x4';
+      }
+    }
+    await this.saveWidget(base);
+    const ids = await this.getBoundFormIds(widgetId);
+    if (ids.length > 0) {
+      const binding = formBindingData.createFormBindingData(toBindingPayload(base));
+      for (let i = 0; i < ids.length; i++) {
+        formProvider.updateForm(ids[i], binding).catch(() => {});
+      }
+    }
+    this.rememberActiveJournal(widgetId);
+    return base;
+  }
+
+  private rememberActiveJournal(widgetId: string): void {
+    try {
+      const p = preferences.getPreferencesSync(this.context, { name: 'llm_settings' });
+      p.putSync('active_journal_id', widgetId);
+      p.flush();
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  /**
+   * 一键把手帐卡片推送到主屏幕：
+   * 优先走系统 AddFormMenuItem 加新卡；在 HarmonyOS 7 系统确认框被 sceneboard 拦截的机型上，
+   * 直接把当前手帐卡片更新到桌面上所有已存在的 PinCat 卡片实例（无需拉起任何系统弹窗，立即生效）。
+   * 返回成功更新的桌面卡片实例数（0 表示桌面还没有 PinCat 卡片）。
+   */
+  async pushWidgetToDesktop(widgetId: string): Promise<number> {
+    const dsl = await this.getWidget(widgetId);
+    if (dsl === null) {
+      return 0;
+    }
+    this.rememberActiveJournal(widgetId);
+    const store = await this.getStore();
+    const rs = await store.querySql(`SELECT form_id FROM ${TABLE_FORM_MAP}`);
+    const formIds: string[] = [];
+    try {
+      while (rs.goToNextRow()) {
+        formIds.push(rs.getString(0));
+      }
+    } finally {
+      rs.close();
+    }
+    if (formIds.length === 0) {
+      return 0;
+    }
+    const binding = formBindingData.createFormBindingData(toBindingPayload(dsl));
+    let okCount = 0;
+    for (let i = 0; i < formIds.length; i++) {
+      try {
+        // 先改映射指向当前手帐 widgetId，保证后续桌面点事项划线直接写这张手帐
+        await store.executeSql(
+          `UPDATE ${TABLE_FORM_MAP} SET widget_id = ?, updated_at = ? WHERE form_id = ?`,
+          [widgetId, Date.now(), formIds[i]]
+        );
+        await formProvider.updateForm(formIds[i], binding);
+        okCount++;
+      } catch (e) {
+        // 桌面卡片可能已被用户移除：清理失效映射
+        await store.executeSql(`DELETE FROM ${TABLE_FORM_MAP} WHERE form_id = ?`, [formIds[i]]);
+      }
+    }
+    if (okCount > 0) {
+      await store.executeSql(`UPDATE ${TABLE_WIDGETS} SET on_screen = 1 WHERE widget_id = ?`, [widgetId]);
+    }
+    return okCount;
+  }
+
   async applyPatch(widgetId: string, patch: WidgetPatch): Promise<WidgetDsl | null> {
     const existing = await this.getWidget(widgetId);
     if (existing === null) {
@@ -475,7 +576,13 @@ export class WidgetRepository {
         trendValues: existing.data.trendValues,
         feedTimes: existing.data.feedTimes,
         nextTriggerAt: existing.data.nextTriggerAt,
-        reminderIds: existing.data.reminderIds
+        reminderIds: existing.data.reminderIds,
+        tasksJson: existing.data.tasksJson,
+        weatherTitle: existing.data.weatherTitle,
+        weatherIcon: existing.data.weatherIcon,
+        leadText: existing.data.leadText,
+        planText: existing.data.planText,
+        laterText: existing.data.laterText
       },
       action: {
         type: existing.action.type,

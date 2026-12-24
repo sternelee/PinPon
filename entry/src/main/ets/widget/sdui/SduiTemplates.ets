@@ -1,5 +1,45 @@
 import { resolveThemePalette, ThemePalette } from './ThemePalette';
 import { CatPortrait } from '../../design/CatPortrait';
+import { JournalStickerCard, StickerGlyph } from './JournalStickerCard';
+
+/** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
+export function stickerForWidget(botId: string, title: string, template: string): string {
+  const t = `${botId} ${title}`;
+  if (/cat|猫|喵|喂/.test(t)) {
+    return 'cat';
+  }
+  if (/water|水|喝/.test(t)) {
+    return 'water';
+  }
+  if (/coffee|咖啡|茶/.test(t)) {
+    return 'coffee';
+  }
+  if (/fitness|跑|步|运动|健身/.test(t)) {
+    return 'sneaker';
+  }
+  if (/weather|天气|雨|伞|晴/.test(t)) {
+    return 'rain';
+  }
+  if (/calendar|日程|会议/.test(t)) {
+    return 'calendar';
+  }
+  if (/read|阅读|书|页/.test(t)) {
+    return 'book';
+  }
+  if (/sleep|睡/.test(t)) {
+    return 'sleep';
+  }
+  if (/pill|药/.test(t)) {
+    return 'heart';
+  }
+  if (template === 'brief_insight') {
+    return 'sun';
+  }
+  if (template === 'trend_bars') {
+    return 'star';
+  }
+  return 'spark';
+}
 
 function sendCardAction(owner: Object, actionType: string, step: number): void {
   postCardAction(owner, {
@@ -47,6 +87,7 @@ export struct RingCounterCard {
       // 猫咪喂食专属卡：左侧/上方猫咪画像 + 喂食进度 + 下次饭点倒计时
       Column() {
         Row() {
+          StickerGlyph({ stickerKey: 'fish', dim: 18 })
           Text(this.title)
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
@@ -102,13 +143,17 @@ export struct RingCounterCard {
       .padding(14)
     } else {
     Column() {
-      Text(this.title)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.palette().textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .alignSelf(ItemAlign.Start)
+      Row({ space: 6 }) {
+        StickerGlyph({ stickerKey: stickerForWidget(this.botId, this.title, 'ring_counter'), dim: 18 })
+        Text(this.title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(VerticalAlign.Center)
+      .alignSelf(ItemAlign.Start)
 
       Stack() {
         Progress({ value: this.current, total: Math.max(1, this.target), type: ProgressType.Ring })
@@ -162,6 +207,7 @@ export struct RingCounterCard {
  */
 @Component
 export struct QuickMetricCard {
+  @Prop botId: string = '';
   @Prop title: string = '';
   @Prop current: number = 0;
   @Prop unit: string = '次';
@@ -179,17 +225,17 @@ export struct QuickMetricCard {
   build() {
     Column() {
       Row() {
-        Circle({ width: 10, height: 10 })
-          .backgroundColor(this.palette().accent)
+        StickerGlyph({ stickerKey: stickerForWidget(this.botId, this.title, 'quick_metric'), dim: 18 })
         Text(this.title)
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.palette().textSecondary)
-          .margin({ left: 6 })
+          .margin({ left: 4 })
           .maxLines(1)
       }
       .width('100%')
       .justifyContent(FlexAlign.Start)
+      .alignItems(VerticalAlign.Center)
 
       Row() {
         Text(`${this.current}`)
@@ -226,6 +272,7 @@ export struct QuickMetricCard {
  */
 @Component
 export struct TrendBarsCard {
+  @Prop botId: string = '';
   @Prop title: string = '';
   @Prop current: number = 0;
   @Prop target: number = 50;
@@ -275,12 +322,16 @@ export struct TrendBarsCard {
   build() {
     Row() {
       Column() {
-        Text(this.title)
-          .fontSize(13)
-          .fontColor(this.palette().textSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .alignSelf(ItemAlign.Start)
+        Row({ space: 6 }) {
+          StickerGlyph({ stickerKey: stickerForWidget(this.botId, this.title, 'trend_bars'), dim: 18 })
+          Text(this.title)
+            .fontSize(13)
+            .fontColor(this.palette().textSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(VerticalAlign.Center)
+        .alignSelf(ItemAlign.Start)
         Row() {
           Text(`${this.current}`)
             .fontSize(38)
@@ -345,6 +396,7 @@ export struct TrendBarsCard {
 @Component
 export struct BriefInsightCard {
   @Prop title: string = '';
+  @Prop botId: string = '';
   @Prop insight: string = '';
   @Prop subtitle: string = '';
   @Prop unit: string = '';
@@ -360,13 +412,12 @@ export struct BriefInsightCard {
   build() {
     Column() {
       Row() {
-        Circle({ width: 26, height: 26 })
-          .backgroundColor(this.palette().accent)
+        StickerGlyph({ stickerKey: stickerForWidget(this.botId, this.title, 'brief_insight'), dim: 20 })
         Text(this.title)
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.palette().textPrimary)
-          .margin({ left: 8 })
+          .margin({ left: 6 })
         Blank()
         Text('刷新')
           .fontSize(11)
@@ -380,15 +431,20 @@ export struct BriefInsightCard {
       }
       .width('100%')
 
-      Text(this.insight)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.palette().textPrimary)
-        .maxLines(2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width('100%')
-        .margin({ top: 10 })
-        .layoutWeight(1)
+      Row({ space: 4 }) {
+        StickerGlyph({ stickerKey: stickerForWidget(this.botId, this.title, 'brief_insight'), dim: 18 })
+        Text(this.insight)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+      .margin({ top: 10 })
+      .layoutWeight(1)
 
       Row({ space: 16 }) {
         Text(`当前 ${this.current} ${this.unit}`)
@@ -432,10 +488,33 @@ export struct WidgetSduiRenderer {
   @Prop trendJson: string = '[0,0,0,0,0,0,0]';
   @Prop actionType: string = 'increment';
   @Prop step: number = 1;
+  @Prop tasksJson: string = '';
+  @Prop weatherTitle: string = '晴天';
+  @Prop weatherIcon: string = 'sun';
+  @Prop leadText: string = '今天是';
+  @Prop planText: string = '还有：';
+  @Prop laterText: string = '别忘了：';
+  @Prop forceWide: boolean = false;
+  @Prop lockedWide: boolean = false;
 
   build() {
     Column() {
-      if (this.template === 'ring_counter') {
+      if (this.template === 'journal_sticker') {
+        JournalStickerCard({
+          widgetId: this.widgetId,
+          title: this.title,
+          tasksJson: this.tasksJson,
+          weatherTitle: this.weatherTitle,
+          weatherIcon: this.weatherIcon,
+          leadText: this.leadText,
+          planText: this.planText,
+          laterText: this.laterText,
+          preset: this.preset,
+          isWidgetCard: true,
+          forceWide: this.forceWide,
+          lockedWide: this.lockedWide
+        })
+      } else if (this.template === 'ring_counter') {
         RingCounterCard({
           title: this.title,
           botId: this.botId,
@@ -451,6 +530,7 @@ export struct WidgetSduiRenderer {
       } else if (this.template === 'quick_metric') {
         QuickMetricCard({
           title: this.title,
+          botId: this.botId,
           current: this.current,
           unit: this.unit,
           subtitle: this.subtitle,
@@ -463,6 +543,7 @@ export struct WidgetSduiRenderer {
       } else if (this.template === 'trend_bars') {
         TrendBarsCard({
           title: this.title,
+          botId: this.botId,
           current: this.current,
           target: this.target,
           unit: this.unit,
@@ -474,6 +555,7 @@ export struct WidgetSduiRenderer {
       } else {
         BriefInsightCard({
           title: this.title,
+          botId: this.botId,
           insight: this.insight,
           subtitle: this.subtitle,
           unit: this.unit,
@@ -487,11 +569,13 @@ export struct WidgetSduiRenderer {
     .width('100%')
     .height('100%')
     .linearGradient({
-      angle: 135,
-      colors: [
-        [resolveThemePalette(this.preset, this.accentColor).bgStart, 0.0],
-        [resolveThemePalette(this.preset, this.accentColor).bgEnd, 1.0]
-      ]
+      angle: this.preset === 'sunset_paper' ? 180 : 135,
+      colors: this.preset === 'sunset_paper'
+        ? [['#FFFDF8', 0.0], ['#FFF1C8', 0.52], ['#FFD08B', 1.0]]
+        : [
+          [resolveThemePalette(this.preset, this.accentColor).bgStart, 0.0],
+          [resolveThemePalette(this.preset, this.accentColor).bgEnd, 1.0]
+        ]
     })
   }
 }

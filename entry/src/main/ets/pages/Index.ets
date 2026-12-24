@@ -24,6 +24,23 @@ struct Index {
   @State selectedBotIdx: number = 0;
   @State selectedBotIds: string[] = ['bot_habit'];
   private seeded: boolean = false;
+  private chatBackHandler: (() => boolean) | null = null;
+
+  // 系统返回键/侧滑返回：优先交给 ChatTab 逐层关闭键盘、半屏 Sheet、设置面板或返回人格大厅
+  onBackPress(): boolean {
+    if (this.onboardStep === 1) {
+      this.onboardStep = 0;
+      return true;
+    }
+    if (this.onboardStep === 0) {
+      this.onboardStep = -1;
+      return true;
+    }
+    if (this.currentTab === 0 && this.chatBackHandler !== null) {
+      return this.chatBackHandler();
+    }
+    return false;
+  }
 
   aboutToAppear(): void {
     this.bundleName = bundleManager.getBundleInfoForSelfSync(
@@ -246,7 +263,16 @@ struct Index {
           Stack() {
             // 三个 Tab 并列挂载，visibility 切换：切 Tab 不销毁组件，保住对话历史与 LLM 配置
             Column() {
-              ChatTab({ bundleName: this.bundleName })
+              ChatTab({
+                bundleName: this.bundleName,
+                currentTab: this.currentTab,
+                onSwitchTab: (idx: number) => {
+                  this.currentTab = idx;
+                },
+                registerBackHandler: (handler: () => boolean) => {
+                  this.chatBackHandler = handler;
+                }
+              })
             }
             .width('100%')
             .height('100%')
@@ -278,13 +304,13 @@ struct Index {
           .width('92%')
           .height(50)
           .padding(4)
-          .backgroundColor('#F1EDE8')
+          .backgroundColor('#F2F4F7')
           .borderRadius(22)
           .margin({ bottom: 14 })
         }
         .width('100%')
         .height('100%')
-        .backgroundColor(PinTokens.bgPage)
+        .backgroundColor('#FFFFFF')
       }
     }
     .width('100%')
@@ -314,7 +340,7 @@ struct Index {
     .alignItems(VerticalAlign.Center)
     .layoutWeight(1)
     .height('100%')
-    .backgroundColor(this.currentTab === index ? '#241E24' : '#00000000')
+    .backgroundColor(this.currentTab === index ? '#101625' : '#00000000')
     .borderRadius(20)
     .onClick(() => {
       const next = this.tabTriggers.slice();

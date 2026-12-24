@@ -1,6 +1,7 @@
 import { FormExtensionAbility, formBindingData, formInfo, formProvider } from '@kit.FormKit';
 import { Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { preferences } from '@kit.ArkData';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { createDefaultWidget, WidgetDsl, WidgetTemplate } from '../model/WidgetDsl';
 import { toBindingPayload } from '../sdui/ThemePalette';
@@ -66,6 +67,9 @@ function readWidgetId(want: Want): string {
 
 function templateFromFormName(formName: string): WidgetTemplate {
   const lower = formName.toLowerCase();
+  if (lower.indexOf('journal') >= 0) {
+    return 'journal_sticker';
+  }
   if (lower.indexOf('brief') >= 0) {
     return 'brief_insight';
   }
@@ -110,7 +114,9 @@ export default class PinCardFormAbility extends FormExtensionAbility {
     const widgetId = readWidgetId(want);
     const template = this.templateForWant(want, formName);
 
-    const firstFrame = createDefaultWidget(widgetId || `demo_${template}`, template);
+    const isJournalCard = template === 'journal_sticker';
+    const sizeOverride = isJournalCard && formName === 'PinCardJournal' ? this.sizeOverrideForWant(want) : undefined;
+    const firstFrame = createDefaultWidget(widgetId || `demo_${template}`, template, sizeOverride);
     if (formId.length > 0) {
       const resolvedId = widgetId.length > 0 ? widgetId : `demo_${template}`;
       PinCardFormAbility.formWidgetMemory.set(formId, resolvedId);
@@ -125,6 +131,40 @@ export default class PinCardFormAbility extends FormExtensionAbility {
    * 模板与上屏尺寸强匹配：用户从系统卡片图库以 2x2 尺寸加桌时，
    * 不把 2x4 模板（trend_bars / brief_insight）塞进 2x2 容器。
    */
+  private sizeOverrideForWant(want: Want): string {
+    const dimRaw = readWantString(want, KEY_FORM_DIMENSION, '');
+    let dim = parseInt(dimRaw, 10);
+    if (!Number.isFinite(dim)) {
+      const params = want.parameters as Record<string, Object> | undefined;
+      if (params !== undefined && typeof params[KEY_FORM_DIMENSION] === 'number') {
+        dim = params[KEY_FORM_DIMENSION] as number;
+      }
+    }
+    if (dim === formInfo.FormDimension.Dimension_2_2) {
+      return '2x2';
+    }
+    return '2x4';
+  }
+
+  private readActiveJournalPref(): string {
+    try {
+      const p = preferences.getPreferencesSync(this.context, { name: 'llm_settings' });
+      return p.getSync('active_journal_id', '') as string;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private writeActiveJournalPref(widgetId: string): void {
+    try {
+      const p = preferences.getPreferencesSync(this.context, { name: 'llm_settings' });
+      p.putSync('active_journal_id', widgetId);
+      p.flush();
+    } catch (e) {
+      // ignore
+    }
+  }
+
   private templateForWant(want: Want, formName: string): WidgetTemplate {
     const dimRaw = readWantString(want, KEY_FORM_DIMENSION, '');
     const byName = templateFromFormName(formName);
@@ -139,6 +179,9 @@ export default class PinCardFormAbility extends FormExtensionAbility {
     }
     const isWide = dim === formInfo.FormDimension.Dimension_2_4
       || dim === formInfo.FormDimension.Dimension_4_4;
+    if (byName === 'journal_sticker') {
+      return 'journal_sticker';
+    }
     if (!isWide && (byName === 'trend_bars' || byName === 'brief_insight')) {
       return 'quick_metric';
     }
@@ -148,7 +191,21 @@ export default class PinCardFormAbility extends FormExtensionAbility {
   private async hydrateForm(formId: string, widgetId: string, template: WidgetTemplate): Promise<void> {
     try {
       const repo = WidgetRepository.getInstance(this.context);
-      const dsl = await repo.bindForm(formId, widgetId, template);
+      // 手帐专属卡片从图库直接添加时：优先绑定最近使用的手帐卡（或新建默认手帐）
+      let targetWidgetId = widgetId;
+      if (template === 'journal_sticker' && targetWidgetId.length === 0) {
+        targetWidgetId = this.readActiveJournalPref();
+        if (targetWidgetId.length > 0) {
+          const found = await repo.getWidget(targetWidgetId);
+          if (found === null || found.template !== 'journal_sticker') {
+            targetWidgetId = '';
+          }
+        }
+      }
+      const dsl = await repo.bindForm(formId, targetWidgetId, template);
+      if (template === 'journal_sticker') {
+        this.writeActiveJournalPref(dsl.widgetId);
+      }
       PinCardFormAbility.formWidgetMemory.set(formId, dsl.widgetId);
       await this.pushUpdate(formId, dsl);
     } catch (e) {
@@ -184,11 +241,16 @@ export default class PinCardFormAbility extends FormExtensionAbility {
     hilog.info(DOMAIN, TAG, 'onFormEvent formId=%{public}s msg=%{public}s', formId, message);
     let action = 'increment';
     let step = 1;
+    let taskId = '';
     try {
       const parsed = JSON.parse(message) as Record<string, Object>;
       let body: Record<string, Object> = parsed;
       if (parsed !== null && typeof parsed['params'] === 'object' && parsed['params'] !== null) {
         body = parsed['params'] as Record<string, Object>;
+      }
+      const tidVal = body['taskId'];
+      if (typeof tidVal === 'string') {
+        taskId = tidVal;
       }
       const actVal = body['action'];
       if (typeof actVal === 'string' && actVal.length > 0) {
@@ -207,7 +269,7 @@ export default class PinCardFormAbility extends FormExtensionAbility {
     const memoryId = PinCardFormAbility.formWidgetMemory.get(formId) ?? '';
     PinCardFormAbility.queue.enqueue(formId, async () => {
       const repo = WidgetRepository.getInstance(this.context);
-      const dsl = await repo.applyActionByFormId(formId, action, step, memoryId);
+      const dsl = await repo.applyActionByFormId(formId, action, step, memoryId, taskId);
       if (dsl !== null) {
         PinCardFormAbility.formWidgetMemory.set(formId, dsl.widgetId);
         await this.pushUpdate(formId, dsl);

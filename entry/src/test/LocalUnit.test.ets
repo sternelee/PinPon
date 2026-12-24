@@ -1,9 +1,11 @@
 import { describe, it, expect } from '@ohos/hypium';
-import { normalizeWidgetDsl } from '../main/ets/widget/model/WidgetDsl';
+import { createDefaultWidget, normalizeWidgetDsl, parseJournalItems, toggleJournalTasksJson } from '../main/ets/widget/model/WidgetDsl';
 import { buildOpenAiTools, buildSystemPrompt, buildToolsJson, PromptContext } from '../main/ets/ai/prompt/WidgetPromptAndTools';
 import { resolveThemePalette } from '../main/ets/widget/sdui/ThemePalette';
 import { MockAgentEngine } from '../main/ets/mock/MockAgentEngine';
 import { computeNextFeedAt, formatRemainText } from '../main/ets/pet/CatReminderService';
+import { parseStickerTokens } from '../main/ets/design/RichStickerText';
+import { resolveStickerKey } from '../main/ets/design/StickerArt';
 
 export default function localUnitTest() {
   describe('PinCardDslAndLlmUnit', () => {
@@ -18,8 +20,9 @@ export default function localUnitTest() {
       const props = params['properties'] as Record<string, Object>;
       const presetProp = props['theme_preset'] as Record<string, Object>;
       const enumArr = presetProp['enum'] as string[];
-      expect(enumArr.length).assertEqual(6);
+      expect(enumArr.length).assertEqual(7);
       expect(enumArr[1]).assertEqual('warm_orange');
+      expect(enumArr[6]).assertEqual('sunset_paper');
     });
 
     it('systemPrompt_injectsContextAndUsesHarmonyOSOnly', 0, () => {
@@ -52,7 +55,7 @@ export default function localUnitTest() {
 
     it('mockEngine_createsWaterCardAndPreservesProgressOnThemeChange', 0, () => {
       const seeds = MockAgentEngine.seedWidgets();
-      expect(seeds.length).assertEqual(4);
+      expect(seeds.length).assertEqual(5);
 
       // 未授权 health 时请求步数卡片 -> 先出权限卡而不是建卡
       const permPlan = MockAgentEngine.buildPlan('做一个步数卡片', seeds, []);
@@ -139,6 +142,71 @@ export default function localUnitTest() {
       expect(plan.steps[0].argsJson).assertContain('"bot_id":"bot_cat"');
       expect(plan.steps[0].argsJson).assertContain('08:00');
       expect(plan.steps[0].argsJson).assertContain('18:00');
+    });
+
+    it('stickerTokens_parsesDslDirectivesAndEmojiWithoutLeakingSyntax', 0, () => {
+      // 1) pi-bunny 的 :sticker[...] DSL 与同义词映射
+      const t1 = parseStickerTokens('喝水打卡 :sticker[water] 完成啦 :sticker[done]');
+      expect(t1.length).assertEqual(4);
+      expect(t1[0].kind).assertEqual('text');
+      expect(t1[1].kind).assertEqual('sticker');
+      expect(t1[1].value).assertEqual('water');
+      expect(t1[2].value).assertContain('完成啦');
+      expect(t1[3].kind).assertEqual('sticker');
+      expect(t1[3].value).assertEqual('check');
+
+      // 2) 直接输出 emoji 映射为矢量贴纸 key（不保留原始 emoji 字形）
+      const t2 = parseStickerTokens('喝水 💧 喂猫 🐱 加粮 ⏰');
+      const stickerVals = t2.filter((t) => t.kind === 'sticker').map((t) => t.value);
+      expect(stickerVals.length).assertEqual(3);
+      expect(stickerVals[0]).assertEqual('water');
+      expect(stickerVals[1]).assertEqual('cat');
+      expect(stickerVals[2]).assertEqual('clock');
+      const remainingText = t2.filter((t) => t.kind === 'text').map((t) => t.value).join('');
+      expect(remainingText.indexOf('💧')).assertEqual(-1);
+      expect(remainingText.indexOf('🐱')).assertEqual(-1);
+
+      // 3) 未闭合流式片段保持原样文本，不误吞后面的内容
+      const t3 = parseStickerTokens('正在画 :sticker[wat');
+      expect(t3.length).assertEqual(1);
+      expect(t3[0].kind).assertEqual('text');
+      expect(t3[0].value).assertEqual('正在画 :sticker[wat');
+
+      // 4) 解析失败时兜底不返回未知原始 key
+      expect(resolveStickerKey(':sticker[totally_unknown_key_123]')).assertEqual(null);
+    });
+
+    it('journalSticker_cardDslSizesThemesAndToggleTasksWork', 0, () => {
+      // 默认手帐卡：2x4 + sunset_paper + 5 件事
+      const d = createDefaultWidget('w_j1', 'journal_sticker');
+      expect(d.size).assertEqual('2x4');
+      expect(d.theme.preset).assertEqual('sunset_paper');
+      const items = parseJournalItems(d.data.tasksJson);
+      expect(items.length).assertEqual(5);
+
+      // 手帐 2x2 保持 2x2，不被强制成 2x4
+      const raw = '{"widget_id":"w_j2","template":"journal_sticker","size":"2x2","theme":{"preset":"sunset_paper"}}';
+      const d2 = normalizeWidgetDsl(raw, 'w_j2');
+      expect(d2.size).assertEqual('2x2');
+      expect(d2.theme.preset).assertEqual('sunset_paper');
+
+      // 点选切换打勾：第一次切换「给妈妈打电话」后 current + 1
+      const beforeDone = items.filter((x) => x.done).length;
+      const r1 = toggleJournalTasksJson(d.data.tasksJson, 'j_plan_1');
+      expect(r1.current).assertEqual(beforeDone + 1);
+      expect(r1.target).assertEqual(5);
+      const afterItems = parseJournalItems(r1.json);
+      const found = afterItems.find((x) => x.id === 'j_plan_1');
+      expect(found?.done).assertEqual(true);
+
+      // Mock 意图：手帐便签卡 -> journal_sticker + 2x4；小卡 -> 2x2
+      const planWide = MockAgentEngine.buildPlan('帮我做一张手帐便签卡片', [], []);
+      expect(planWide.steps[0].toolName).assertEqual('create_widget');
+      expect(planWide.steps[0].argsJson).assertContain('"template":"journal_sticker"');
+      expect(planWide.steps[0].argsJson).assertContain('"theme_preset":"sunset_paper"');
+      expect(planWide.steps[0].argsJson).assertContain('"size":"2x4"');
+      const planSmall = MockAgentEngine.buildPlan('做个手帐小卡 2x2', [], []);
+      expect(planSmall.steps[0].argsJson).assertContain('"size":"2x2"');
     });
   });
 }

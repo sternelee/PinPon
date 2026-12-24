@@ -5,6 +5,7 @@ import { WidgetDsl, WidgetPatch, WidgetTemplate } from '../../widget/model/Widge
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
+import { JournalPushButton } from '../../widget/components/JournalPushButton';
 import { toBindingPayload } from '../../widget/sdui/ThemePalette';
 import { PinTokens } from '../../design/PinTokens';
 import { BotCharacter } from '../../design/BotCharacters';
@@ -114,6 +115,17 @@ export struct CardsTab {
     if (updated !== null) {
       this.selected = updated;
       await this.reload();
+    }
+  }
+
+  private async applyJournalStyle(): Promise<void> {
+    if (this.selected === null) {
+      return;
+    }
+    const repo = WidgetRepository.getInstance(this.ctx());
+    const updated = await repo.convertToJournal(this.selected.widgetId);
+    if (updated !== null) {
+      await this.persistAndSync(updated, '已切换为手帐便签样式 ✨');
     }
   }
 
@@ -237,7 +249,7 @@ export struct CardsTab {
             WidgetPreview({ dsl: w, compact: false, showPinHint: false })
           }
           .id('pincard_detail_preview')
-          .width('72%')
+          .width(w.template === 'journal_sticker' ? '88%' : '72%')
 
           Row({ space: 8 }) {
             PlusIcon({ color: PinTokens.textPrimary, dim: 18, strokeW: 2.2, trigger: this.plusTrigger })
@@ -321,12 +333,13 @@ export struct CardsTab {
             if (this.showEditPopup) {
               Text('快速微调').fontSize(14).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
                 .width('100%').padding({ bottom: 8 })
-              ForEach(['目标 + 5', '目标 - 5', '配色：暖橙玻璃', '配色：深邃午夜蓝', '配色：森林绿', '配色：奶油白', '配色：深紫渐变'], (label: string) => {
+              ForEach(['手帐便签样式', '目标 + 5', '目标 - 5', '配色：暖橙玻璃', '配色：深邃午夜蓝', '配色：森林绿', '配色：奶油白', '配色：深紫渐变'], (label: string) => {
                 Text(label)
                   .fontSize(14).fontColor(PinTokens.textPrimary).width('100%')
                   .padding({ top: 9, bottom: 9, left: 4, right: 4 })
                   .onClick(() => {
-                    if (label === '目标 + 5') this.applyTargetDelta(5);
+                    if (label === '手帐便签样式') this.applyJournalStyle();
+                    else if (label === '目标 + 5') this.applyTargetDelta(5);
                     else if (label === '目标 - 5') this.applyTargetDelta(-5);
                     else if (label.indexOf('暖橙') >= 0) this.applyThemePreset('warm_orange');
                     else if (label.indexOf('午夜') >= 0) this.applyThemePreset('midnight_blue');
@@ -354,7 +367,7 @@ export struct CardsTab {
             } else if (this.showHomePopup) {
               Text('添加到桌面').fontSize(13).fontWeight(FontWeight.Medium).fontColor(PinTokens.textPrimary)
                 .margin({ bottom: 8 })
-              Row() {
+              Column({ space: 8 }) {
                 if (this.selected !== null) {
                   PinToDesktopButton({
                     widgetId: this.selected.widgetId,
@@ -365,8 +378,15 @@ export struct CardsTab {
                     label: '添加至主屏幕',
                     compact: true
                   })
+                  JournalPushButton({ widgetId: this.selected.widgetId, buttonText: '推到桌面卡片' })
                 }
+                Text('若上方按钮无反应：\n回桌面长按 PinCat 图标 →「卡片」，\n选「PinCat 手帐」即可添加这张')
+                  .fontSize(10.5)
+                  .lineHeight(16)
+                  .fontColor(PinTokens.textTertiary)
+                  .margin({ top: 2 })
               }
+              .alignItems(HorizontalAlign.Start)
             }
           }
           .padding(12)

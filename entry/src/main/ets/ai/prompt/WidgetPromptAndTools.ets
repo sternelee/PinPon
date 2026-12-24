@@ -26,6 +26,10 @@ export function buildSystemPrompt(ctx: PromptContext): string {
 你是鸿蒙桌面卡片助手的核心 AI（当前活跃角色：${ctx.activeBotName}，人设：${ctx.activeBotPersona}）。
 你的核心职责是通过简短、温暖、自然的对话，帮用户创建、微调或更新鸿蒙桌面动态服务卡片，并结合实时数据回答日常问题。
 
+# 表达风格（手绘贴纸规则）
+- 客户端会把回复里的常见 emoji 自动渲染成带白边的手绘贴纸（如 💧->水滴贴纸、🐱->猫咪贴纸、🐟->小鱼贴纸、✅->绿勾贴纸、⏰->时钟贴纸、📅->日历贴纸、👟->运动鞋贴纸、☂️->雨伞贴纸、🌙->月亮贴纸、✨->闪光贴纸）。
+- 在正文中自然地使用 1~3 个与场景匹配的简短 emoji 点缀（放在关键词旁边或句尾），不要堆砌，也不要使用 Markdown 标题或复杂代码块。
+
 # Context (由客户端实时注入)
 - 当前时间：${formatNow()}
 - 已授权的系统数据源：${granted} (可选值: health, calendar, location)
@@ -54,7 +58,13 @@ ${summary}
 
 4. 主题色板枚举（必须与端侧预设一致，不可自造）：
    - plum_glass（深紫渐变）、warm_orange（暖橙玻璃）、minimal_gray（极简浅灰）
-   - midnight_blue（深邃午夜蓝）、forest_green（森林绿）、cream_white（奶油白）
+   - midnight_blue（深邃午夜蓝）、forest_green（森林绿）、cream_white（奶油白）、sunset_paper（暖阳手帐纸感渐变）
+
+7. 手绘手帐便签卡片（journal_sticker，Day to Day 风格）：
+   - 用户提到「手帐 / 手账 / 便签卡片 / 手绘贴纸卡片 / Day to Day / 今日待办手帐」时，使用 template="journal_sticker"，theme_preset="sunset_paper"。
+   - size 默认 "2x4"（宽卡内联展示带小贴纸的句子流），用户要小卡/正方形时用 "2x2"（展示天气与下一件待办）。
+   - 可在 data.tasks_json（JSON 字符串数组 [{id,label,icon,done,time,group}]，group 取 plan 或 later，icon 取 sun/phone/sneaker/gift/tooth/book/coffee/bell/bowl/fish）中自定义事项；不传则用端侧默认手帐示例。
+   - 手帐卡片在桌面支持直接点击事项划线打勾，底部自动汇总已完成事项。
 
 6. 猫咪 / 宠物喂食提醒（核心场景）：
    - 用户提到猫咪、猫猫、主子、喂猫、猫粮、喂食提醒时，调用 create_widget 时使用：
@@ -68,7 +78,7 @@ ${summary}
    - 回复正文控制在 1–2 句内，不要把 JSON 内容念给用户听。`;
 }
 
-const THEME_ENUM = ['plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white'];
+const THEME_ENUM = ['plum_glass', 'warm_orange', 'minimal_gray', 'midnight_blue', 'forest_green', 'cream_white', 'sunset_paper'];
 
 function makeThemeEnumString(): string {
   let out = '';
@@ -94,7 +104,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "bot_id": { "type": "string", "enum": ["bot_habit", "bot_fitness", "bot_weather", "bot_calendar", "bot_cat"] },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string", "description": "简洁标题，中文不超过6字，英文不超过14字符" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },
@@ -123,7 +133,7 @@ export function buildToolsJson(): string {
         "type": "object",
         "properties": {
           "widget_id": { "type": "string" },
-          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight"] },
+          "template": { "type": "string", "enum": ["ring_counter", "quick_metric", "trend_bars", "brief_insight", "journal_sticker"] },
           "size": { "type": "string", "enum": ["2x2", "2x4"] },
           "title": { "type": "string" },
           "theme_preset": { "type": "string", "enum": ${themeEnum} },

@@ -92,7 +92,14 @@ function extractFeedTimes(text: string): string[] {
   return out.length > 0 ? out : ['08:00', '12:00', '18:00'];
 }
 
+function isJournalIntent(text: string): boolean {
+  return /(手帐|手账|便签|贴纸卡|day to day|daytoday)/i.test(text);
+}
+
 function matchTemplate(text: string): WidgetTemplate {
+  if (isJournalIntent(text)) {
+    return 'journal_sticker';
+  }
   if (isCatFeed(text)) {
     return 'ring_counter';
   }
@@ -152,7 +159,7 @@ export class MockAgentEngine {
     if (theme !== 'plum_glass' && targetWidget !== null && /(换|改|调|变成|换成)/.test(text)) {
       const args: Record<string, Object> = { 'widget_id': targetWidget.widgetId, 'theme_preset': theme };
       plan.steps.push(MockAgentEngine.step('update_widget', args, 600));
-      plan.reply = `换成${Object.keys(THEME_BY_KEYWORD)[Object.values(THEME_BY_KEYWORD).indexOf(theme)]}啦，桌面已经同步～`;
+      plan.reply = `换成${Object.keys(THEME_BY_KEYWORD)[Object.values(THEME_BY_KEYWORD).indexOf(theme)]}啦 ✨，桌面已经同步～`;
       return plan;
     }
 
@@ -174,7 +181,7 @@ export class MockAgentEngine {
       }
       const args: Record<string, Object> = { 'widget_id': targetWidget.widgetId, 'mode': 'increment', 'value': value };
       plan.steps.push(MockAgentEngine.step('log_widget_progress', args, 500));
-      plan.reply = `记下了，现在是 +${value}，继续保持～`;
+      plan.reply = `记下了 ✅，现在是 +${value}，继续保持～`;
       return plan;
     }
 
@@ -200,7 +207,27 @@ export class MockAgentEngine {
         'remind_times': times
       };
       plan.steps.push(MockAgentEngine.step('create_widget', args, 1100));
-      plan.reply = `猫咪喂食卡做好啦，按每天 ${times.join('、')} 提醒你加粮；喂完点一下卡片 +1 就能记一顿。`;
+      plan.reply = `猫咪喂食卡做好啦 🐱🐟，按每天 ${times.join('、')} 提醒你加粮 ⏰；喂完点一下卡片 +1 就能记一顿。`;
+      return plan;
+    }
+    if (isJournalIntent(text)) {
+      const size = /(小卡|小方卡|正方形|2x2|2×2)/.test(text) ? '2x2' : '2x4';
+      const args: Record<string, Object> = {
+        'bot_id': 'bot_calendar',
+        'template': 'journal_sticker',
+        'size': size,
+        'title': size === '2x2' ? '晴天手帐' : '今日手帐',
+        'theme_preset': 'sunset_paper',
+        'data_source': 'manual',
+        'target': 5,
+        'unit': '件',
+        'reset_cycle': 'daily',
+        'step': 1
+      };
+      plan.steps.push(MockAgentEngine.step('create_widget', args, 900));
+      plan.reply = size === '2x2'
+        ? '手帐小卡做好啦 ☀️✨ 放桌面点一下就帮你勾掉一件事～'
+        : '手帐便签卡做好啦 ✨📝 带手绘小贴纸，点一下事项就能划线打勾，做完的会收到底部～';
       return plan;
     }
     const template = matchTemplate(text);
@@ -216,7 +243,7 @@ export class MockAgentEngine {
           : (dataSource === 'calendar_next' ? '连接日历后，日程 Bot 才能读取下一场会议' : '开启定位后，晴雨才能给你精准的天气提醒')
       };
       plan.steps.push(MockAgentEngine.step('request_system_permission', args, 500));
-      plan.reply = '先授权一下系统数据，我马上帮你把卡片做出来～';
+      plan.reply = '先授权一下系统数据 🔐，我马上帮你把卡片做出来 ✨～';
       return plan;
     }
 
@@ -250,6 +277,8 @@ export class MockAgentEngine {
 
   private static defaultTitle(template: WidgetTemplate): string {
     switch (template) {
+      case 'journal_sticker':
+        return '今日手帐';
       case 'trend_bars':
         return '阅读趋势';
       case 'brief_insight':
@@ -263,6 +292,8 @@ export class MockAgentEngine {
 
   private static defaultTarget(template: WidgetTemplate): number {
     switch (template) {
+      case 'journal_sticker':
+        return 5;
       case 'trend_bars':
         return 50;
       case 'brief_insight':
@@ -274,14 +305,18 @@ export class MockAgentEngine {
 
   private static replyFor(template: WidgetTemplate, title: string): string {
     switch (template) {
+      case 'journal_sticker':
+        return `「${title}」手帐卡做好啦 ✨，点事项就能划线打勾。`;
+      case 'journal_sticker':
+        return `「${title}」手帐卡做好啦 ✨，点事项就能划线打勾。`;
       case 'trend_bars':
-        return `「${title}」做好啦，点下方按钮放到桌面，每周趋势一眼就能看到。`;
+        return `「${title}」做好啦 📊，点下方按钮放到桌面，每周趋势一眼就能看到。`;
       case 'brief_insight':
-        return `「${title}」生成好了，每天早上会自动更新一句话建议。`;
+        return `「${title}」生成好了 ☀️，每天早上会自动更新一句话建议。`;
       case 'quick_metric':
-        return `「${title}」已就绪，整张卡都能点，打一下卡超方便。`;
+        return `「${title}」已就绪 ✅，整张卡都能点，打一下卡超方便。`;
       default:
-        return `「${title}」做好啦，放到桌面后点右下角 +1 就能记一笔。`;
+        return `「${title}」做好啦 💧，放到桌面后点右下角 +1 就能记一笔。`;
     }
   }
 
@@ -293,7 +328,8 @@ export class MockAgentEngine {
     const coffee = normalizeWidgetDsl('{"widget_id":"w_demo_coffee","bot_id":"bot_habit","template":"quick_metric","size":"2x2","title":"咖啡","theme":{"preset":"warm_orange","accent_color":""},"data":{"source":"manual","current":2,"target":3,"unit":"杯","reset_cycle":"daily","subtitle":"今天别超过 3 杯"},"action":{"type":"increment","step":1}}', 'w_demo_coffee');
     const read = normalizeWidgetDsl('{"widget_id":"w_demo_read","bot_id":"bot_habit","template":"trend_bars","size":"2x4","title":"阅读趋势","theme":{"preset":"midnight_blue","accent_color":""},"data":{"source":"manual","current":14,"target":50,"unit":"页","reset_cycle":"daily","trend_values":[12,18,9,22,15,26,14]},"action":{"type":"increment","step":1}}', 'w_demo_read');
     const brief = normalizeWidgetDsl('{"widget_id":"w_demo_brief","bot_id":"bot_weather","template":"brief_insight","size":"2x4","title":"今日简报","theme":{"preset":"cream_white","accent_color":"#D97706"},"data":{"source":"manual","current":3,"target":1,"unit":"件事","reset_cycle":"daily","subtitle":"9:30 产品评审 · 带伞","insight":"下午有雨，出门记得带伞；比昨天低 4°C，加件外套。"},"action":{"type":"refresh","step":1}}', 'w_demo_brief');
-    return [water, coffee, read, brief];
+    const journal = createDefaultWidget('w_demo_journal', 'journal_sticker');
+    return [journal, water, coffee, read, brief];
   }
 }
 
