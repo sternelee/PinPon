@@ -87,6 +87,8 @@ export interface AgentCallbacks {
   onToolCallStart: (toolName: string) => void;
   // 普通文本流式输出
   onContentDelta: (text: string) => void;
+  // 思考过程流式输出（reasoning_content 的内容本身，供 UI 显示 Thinking 详情）
+  onReasoningDelta: (text: string) => void;
   // 某个工具执行完落库（UI 可在这里把卡片预览插进对话流）
   onToolExecuted: (resultWidget: WidgetDsl | null, permCard: PermissionCardData | null, hint: string) => void;
 }
@@ -101,6 +103,7 @@ export class AgentRunResult {
 interface StreamHandler {
   onText: (delta: string) => void;
   onReasoning: () => void;
+  onReasoningText: (delta: string) => void;
   onToolChunk: (items: ToolCallItem[]) => void;
 }
 
@@ -180,6 +183,9 @@ export class OpenAiToolClient {
             reasoningNotified = true;
             callbacks.onToolCallStart('reasoning');
           }
+        },
+        onReasoningText: (delta: string) => {
+          callbacks.onReasoningDelta(delta);
         },
         onToolChunk: (items: ToolCallItem[]) => {
           for (let i = 0; i < items.length; i++) {
@@ -349,6 +355,7 @@ export class OpenAiToolClient {
           // 首个思考分片到达就通知 UI 切 Thinking，避免 1–2 秒的静止空窗
           if (typeof delta['reasoning_content'] === 'string' && (delta['reasoning_content'] as string).length > 0) {
             handler.onReasoning();
+            handler.onReasoningText(delta['reasoning_content'] as string);
           }
           if (typeof delta['content'] === 'string' && (delta['content'] as string).length > 0) {
             handler.onText(delta['content'] as string);

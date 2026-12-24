@@ -8,7 +8,7 @@ import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
-import { WidgetDsl } from '../../widget/model/WidgetDsl';
+import { WidgetDsl , createDefaultWidget } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
 import { JournalPushButton } from '../../widget/components/JournalPushButton';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
@@ -104,6 +104,9 @@ export struct ChatTab {
   @State newChatTrigger: number = 0;
   @State settingsTrigger: number = 0;
   @State streamingReply: string = '';
+  @State streamingThinking: string = '';
+  @State drawingWidget: WidgetDsl | null = null;
+  @State drawProgress: number = 0;
   @State grantedPerms: string[] = [];
   @State mockMode: boolean = true;
   @State showSettings: boolean = false;
@@ -348,6 +351,13 @@ export struct ChatTab {
     this.cancelRequested = true;
     this.thinking = false;
     this.streamingReply = '';
+    this.streamingThinking = '';
+    if (this.drawTimer >= 0) {
+      clearInterval(this.drawTimer);
+      this.drawTimer = -1;
+    }
+    this.drawingWidget = null;
+    this.drawProgress = 0;
     this.sending = false;
     this.thinkingTool = '';
   }
@@ -427,6 +437,7 @@ export struct ChatTab {
       this.sending = false;
       this.thinking = false;
       this.streamingReply = '';
+      this.streamingThinking = '';
       this.scrollDown();
     }
   }
@@ -472,7 +483,13 @@ export struct ChatTab {
         replyText = `「${lastResultWidget?.title ?? '猫咪喂食'}」做好啦！${tail}。`;
       }
     }
-    this.pushBubble('assistant', replyText, lastResultWidget, lastPerm);
+    // 有新建卡片时先走「画布绘制」动画，再插入正式气泡
+    if (lastResultWidget !== null && realStatusHint.indexOf('已生成') >= 0) {
+      this.pushBubble('assistant', replyText, null, lastPerm);
+      this.startDrawing(lastResultWidget, realStatusHint, lastPerm);
+    } else {
+      this.pushBubble('assistant', replyText, lastResultWidget, lastPerm);
+    }
     await this.refreshPermissions();
   }
 
@@ -508,6 +525,12 @@ export struct ChatTab {
           this.scrollDown();
         }
       },
+      onReasoningDelta: (delta: string) => {
+        if (!this.cancelRequested) {
+          this.streamingThinking += delta;
+          this.scrollDown();
+        }
+      },
       onToolExecuted: (w: WidgetDsl | null, perm: PermissionCardData | null, hint: string) => {
         if (this.cancelRequested) {
           return;
@@ -517,7 +540,12 @@ export struct ChatTab {
         }
         if (w !== null || perm !== null) {
           const isCardAction = hint.indexOf('已生成') >= 0 || hint.indexOf('已微调') >= 0;
-          this.pushBubble('tool', isCardAction ? hint : '', isCardAction ? w : null, perm);
+          if (isCardAction && w !== null) {
+            // 卡片先以「画布绘制中」的形式出现，绘制完成后转为正式卡片气泡
+            this.startDrawing(w, hint, perm);
+          } else {
+            this.pushBubble('tool', '', null, perm);
+          }
         }
       }
     });
@@ -563,6 +591,102 @@ export struct ChatTab {
     } catch (e) {
       // ignore
     }
+  }
+
+  /** 卡片绘制动画：画布上慢慢绘制出来，完成后转为正式卡片气泡 */
+  private drawingHint: string = '';
+  private drawingPerm: PermissionCardData | null = null;
+  private drawTimer: number = -1;
+
+  private startDrawing(w: WidgetDsl, hint: string, perm: PermissionCardData | null): void {
+    this.drawingHint = hint;
+    this.drawingPerm = perm;
+    this.drawingWidget = w;
+    this.drawProgress = 0;
+    this.scrollDown();
+    // 进度 0→1，约 1.6 秒，分 16 帧
+    let frame = 0;
+    this.drawTimer = setInterval(() => {
+      frame += 1;
+      this.drawProgress = Math.min(1, frame / 16);
+      if (frame >= 16) {
+        clearInterval(this.drawTimer);
+        this.drawTimer = -1;
+        // 绘制完成：插入正式卡片气泡，清除画布状态
+        this.pushBubble('tool', this.drawingHint, this.drawingWidget, this.drawingPerm);
+        this.drawingWidget = null;
+        this.drawProgress = 0;
+        this.scrollDown();
+      }
+    }, 100);
+  }
+
+  /** 卡片画布：边框勾勒 → 内容淡入 → 进度条，像被慢慢画出来 */
+  @Builder
+  private drawingCanvas() {
+    Column({ space: 8 }) {
+      // 画布框（虚线感边框 + 进度透明度的卡片预览）
+      Column() {
+        if (this.drawingWidget !== null) {
+          WidgetPreview({
+            dsl: this.safeDrawingWidget(),
+            compact: true,
+            showPinHint: false,
+            forceSquare: false
+          })
+            .opacity(0.15 + this.drawProgress * 0.85)
+        }
+      }
+      .width('100%')
+      .borderRadius(20)
+      .border({ width: 1.5, color: `rgba(120,140,180,${0.25 + this.drawProgress * 0.4})` })
+      .padding(6)
+      .clip(true)
+
+      // 绘制状态行：进度条 + 文案
+      Row({ space: 8 }) {
+        Text(this.drawProgress < 1 ? '正在绘制卡片…' : '绘制完成')
+          .fontSize(12)
+          .fontColor('#93A0B4')
+        Blank()
+        Text(`${Math.round(this.drawProgress * 100)}%`)
+          .fontSize(11)
+          .fontColor('#B0B8C8')
+      }
+      .width('100%')
+
+      // 进度条
+      Row() {
+        Row()
+          .width(`${this.drawProgress * 100}%`)
+          .height(4)
+          .backgroundColor(this.theme().accent)
+          .borderRadius(2)
+      }
+      .width('100%')
+      .height(4)
+      .backgroundColor('rgba(160,170,190,0.18)')
+      .borderRadius(2)
+      .clip(true)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  private safeDrawingWidget(): WidgetDsl {
+    if (this.drawingWidget !== null) {
+      return this.drawingWidget as WidgetDsl;
+    }
+    // 理论上不会走到（Builder 有 if 守卫），给个默认卡片防崩
+    return createDefaultWidget('drawing_fallback', 'ring_counter');
+  }
+
+  /** Thinking 折叠显示：取最近 60 字符、单行，随流式实时更新 */
+  private latestThinking(): string {
+    const tail = this.streamingThinking.length > 60
+      ? this.streamingThinking.substring(this.streamingThinking.length - 60)
+      : this.streamingThinking;
+    return tail.replace(/\n+/g, ' ').trim();
   }
 
   private thinkingLabel(): string {
@@ -1371,6 +1495,32 @@ export struct ChatTab {
                 }
                 .alignItems(HorizontalAlign.Start)
                 .constraintSize({ maxWidth: '90%' })
+              }
+            }
+
+            // Thinking 内容：折叠一行，实时显示最新思考片段（随流式滚动）
+            if (this.streamingThinking.length > 0) {
+              ListItem() {
+                Row({ space: 6 }) {
+                  PulseDot({ color: '#B0A6C8' })
+                  Text(this.latestThinking())
+                    .fontSize(12)
+                    .fontColor('#9A93B0')
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .layoutWeight(1)
+                }
+                .width('100%')
+                .padding({ left: 10, top: 5, bottom: 5, right: 10 })
+                .backgroundColor('rgba(176,166,200,0.08)')
+                .borderRadius(10)
+              }
+            }
+
+            // 卡片画布绘制中（卡片像被慢慢画出来）
+            if (this.drawingWidget !== null) {
+              ListItem() {
+                this.drawingCanvas()
               }
             }
 
