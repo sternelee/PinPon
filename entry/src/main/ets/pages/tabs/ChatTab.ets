@@ -1475,30 +1475,6 @@ export struct ChatTab {
               }
             }, (item: ChatBubble) => item.id)
 
-            if (this.streamingReply.length > 0) {
-              ListItem() {
-                Column({ space: 2 }) {
-                  RichStickerText({
-                    text: this.streamingReply,
-                    fontSize: 15.5,
-                    lineHeight: 24,
-                    fontColor: '#101625',
-                    stickerScale: 1.32
-                  })
-                  if (this.sending) {
-                    Row()
-                      .width(3)
-                      .height(16)
-                      .borderRadius(1.5)
-                      .backgroundColor(this.cursorBright ? this.theme().accent : 'rgba(160,170,190,0.15)')
-                      .margin({ left: 2 })
-                  }
-                }
-                .alignItems(HorizontalAlign.Start)
-                .constraintSize({ maxWidth: '90%' })
-              }
-            }
-
             // Thinking 内容：默认折叠一行（点击展开，展开限最大高度可滚动）
             if (this.streamingThinking.length > 0) {
               ListItem() {
@@ -1545,6 +1521,31 @@ export struct ChatTab {
                 .onClick(() => {
                   this.thinkingExpanded = !this.thinkingExpanded;
                 })
+              }
+            }
+
+
+            if (this.streamingReply.length > 0) {
+              ListItem() {
+                Column({ space: 2 }) {
+                  RichStickerText({
+                    text: this.streamingReply,
+                    fontSize: 15.5,
+                    lineHeight: 24,
+                    fontColor: '#101625',
+                    stickerScale: 1.32
+                  })
+                  if (this.sending) {
+                    Row()
+                      .width(3)
+                      .height(16)
+                      .borderRadius(1.5)
+                      .backgroundColor(this.cursorBright ? this.theme().accent : 'rgba(160,170,190,0.15)')
+                      .margin({ left: 2 })
+                  }
+                }
+                .alignItems(HorizontalAlign.Start)
+                .constraintSize({ maxWidth: '90%' })
               }
             }
 
