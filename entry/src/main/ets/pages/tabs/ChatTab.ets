@@ -105,6 +105,7 @@ export struct ChatTab {
   @State settingsTrigger: number = 0;
   @State streamingReply: string = '';
   @State streamingThinking: string = '';
+  @State thinkingExpanded: boolean = false;
   @State drawingWidget: WidgetDsl | null = null;
   @State drawProgress: number = 0;
   @State grantedPerms: string[] = [];
@@ -1498,22 +1499,52 @@ export struct ChatTab {
               }
             }
 
-            // Thinking 内容：折叠一行，实时显示最新思考片段（随流式滚动）
+            // Thinking 内容：默认折叠一行（点击展开，展开限最大高度可滚动）
             if (this.streamingThinking.length > 0) {
               ListItem() {
-                Row({ space: 6 }) {
-                  PulseDot({ color: '#B0A6C8' })
-                  Text(this.latestThinking())
-                    .fontSize(12)
-                    .fontColor('#9A93B0')
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .layoutWeight(1)
+                Column({ space: 4 }) {
+                  Row({ space: 6 }) {
+                    PulseDot({ color: '#B0A6C8' })
+                    Text('Thinking')
+                      .fontSize(11)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor('#9A8FB5')
+                    Blank()
+                    Text(this.thinkingExpanded ? '收起' : '展开')
+                      .fontSize(10)
+                      .fontColor('#B0A6C8')
+                  }
+                  .width('100%')
+
+                  if (this.thinkingExpanded) {
+                    // 展开：限最大高度 160vp，超出可滚动，显示完整思考内容
+                    Scroll() {
+                      Text(this.streamingThinking)
+                        .fontSize(12)
+                        .lineHeight(18)
+                        .fontColor('#8A93A8')
+                        .width('100%')
+                    }
+                    .width('100%')
+                    .constraintSize({ maxHeight: 160 })
+                    .scrollBar(BarState.Auto)
+                  } else {
+                    // 折叠：一行 + 最新片段
+                    Text(this.latestThinking())
+                      .fontSize(12)
+                      .fontColor('#9A93B0')
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .width('100%')
+                  }
                 }
                 .width('100%')
-                .padding({ left: 10, top: 5, bottom: 5, right: 10 })
+                .padding({ left: 10, top: 6, bottom: 6, right: 10 })
                 .backgroundColor('rgba(176,166,200,0.08)')
                 .borderRadius(10)
+                .onClick(() => {
+                  this.thinkingExpanded = !this.thinkingExpanded;
+                })
               }
             }
 
