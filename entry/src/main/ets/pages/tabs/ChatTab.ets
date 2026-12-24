@@ -526,46 +526,51 @@ export struct ChatTab {
 
   // ==================== 右侧悬浮深色 Bot Dock ====================
 
+  /**
+   * 异形 Dock 轮廓路径（单位 px）：
+   * 宽 W=62vp、高 H=310vp，右侧贴屏幕边。
+   * 走向：左上圆角 → 左边下行 → 内凹弧1 → 下行 → 内凹弧2 → 下行 → 左下圆角 → 右下角 → 右上角 → 闭合。
+   * 内凹弧用「半径 r 的圆弧向右凹进」实现：A r r 0 0 0/1 控制凹凸方向。
+   */
+  private dockShapeCommands(): string {
+    const W = vp2px(62);
+    const H = vp2px(310);
+    const R = vp2px(30);
+    const r = vp2px(17);
+    const x0 = vp2px(22);
+    const n1Top = vp2px(42);
+    const n2Top = vp2px(234);
+    const seg = r * 2;
+
+    let cmd = '';
+    cmd += 'M' + (x0 + R) + ' 0 ';
+    cmd += 'L' + W + ' 0 ';
+    cmd += 'L' + W + ' ' + H + ' ';
+    cmd += 'L' + (x0 + R) + ' ' + H + ' ';
+    cmd += 'A' + R + ' ' + R + ' 0 0 1 ' + x0 + ' ' + (H - R) + ' ';
+    cmd += 'L' + x0 + ' ' + (n2Top + seg) + ' ';
+    cmd += 'A' + r + ' ' + r + ' 0 0 0 ' + x0 + ' ' + n2Top + ' ';
+    cmd += 'L' + x0 + ' ' + (n1Top + seg) + ' ';
+    cmd += 'A' + r + ' ' + r + ' 0 0 0 ' + x0 + ' ' + n1Top + ' ';
+    cmd += 'L' + x0 + ' ' + R + ' ';
+    cmd += 'A' + R + ' ' + R + ' 0 0 1 ' + (x0 + R) + ' 0 Z';
+    return cmd;
+  }
+
   @Builder
   private personaDock() {
     // ===== 贴边异形 Dock（参考 pi-bunny）=====
-    // 结构：深色胶囊紧贴屏幕右边缘（右侧不出屏、上下圆角）
-    //      + 左边缘中段用「天空同色圆」咬出一段内凹弧，形成从屏幕边长出来的异形感
-    //      + 右侧收起时留下一条细拉手
-    // ===== 贴边异形 Dock（参考 pi-bunny）=====
-    // 做法：底层完整深色胶囊贴右边缘 → 上面叠两段「天空同色」胶囊咬掉左侧 → 形成斜切内凹的异形轮廓
-    Stack({ alignContent: Alignment.Start }) {
-      // --- 底层：深色胶囊（右侧贴边，上下圆角） ---
-      Column()
+    // 用 Path 画真正的异形轮廓：右侧贴边直线 + 上下圆角 + 左边缘两段内凹弧。
+    // 注意：ArkUI Path.commands 的坐标单位是 px（不是 vp），所以全部用 vp2px() 换算。
+    Stack({ alignContent: Alignment.TopStart }) {
+      Path()
         .width(62)
         .height(310)
-        .backgroundColor('rgba(9,14,22,0.90)')
-        .borderRadius({ topLeft: 32, bottomLeft: 32, topRight: 0, bottomRight: 0 })
-        .border({ width: 1, color: 'rgba(255,255,255,0.10)' })
+        .commands(this.dockShapeCommands())
+        .fill('rgba(9,14,22,0.90)')
+        .hitTestBehavior(HitTestMode.None)
 
-      // --- 上遮罩：咬掉左上角一段，形成上侧内凹 ---
-      Column()
-        .width(20)
-        .height(88)
-        .borderRadius({ topRight: 20, bottomRight: 20, topLeft: 0, bottomLeft: 0 })
-        .linearGradient({
-          angle: 90,
-          colors: [['rgba(255,255,255,0.96)', 0.0], ['rgba(244,249,255,0.92)', 1.0]]
-        })
-        .position({ x: -1, y: 0 })
-
-      // --- 下遮罩：咬掉左下角一段，形成下侧内凹 ---
-      Column()
-        .width(20)
-        .height(88)
-        .borderRadius({ topRight: 20, bottomRight: 20, topLeft: 0, bottomLeft: 0 })
-        .linearGradient({
-          angle: 90,
-          colors: [['rgba(250,252,255,0.94)', 0.0], ['rgba(255,255,255,0.97)', 1.0]]
-        })
-        .position({ x: -1, y: 222 })
-
-      // --- 内容层：Bot 列表 ---
+      // 内容层：Bot 列表
       Column({ space: 0 }) {
         ForEach(PERSONA_THEMES, (p: PersonaTheme) => {
           Column({ space: 1 }) {
@@ -576,7 +581,7 @@ export struct ChatTab {
               .fontColor(this.selectedBotId === p.id ? '#FFFFFF' : 'rgba(255,255,255,0.55)')
               .maxLines(1)
           }
-          .width(50)
+          .width(52)
           .height(48)
           .justifyContent(FlexAlign.Center)
           .borderRadius({ topLeft: 16, bottomLeft: 16, topRight: 0, bottomRight: 0 })
@@ -587,9 +592,9 @@ export struct ChatTab {
           })
         }, (p: PersonaTheme) => p.id)
       }
-      .width(56)
+      .width(58)
       .height(310)
-      .padding({ top: 6, bottom: 6, left: 10 })
+      .padding({ top: 6, bottom: 6, left: 6 })
       .justifyContent(FlexAlign.Center)
     }
     .width(62)
