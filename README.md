@@ -33,32 +33,35 @@ PinCat 的目标是用一句话把用户的追踪/提醒需求变成桌面上「
 
 | 模块 | 进度 | 说明与验证情况 |
 |---|---|---|
-| **卡片 DSL 与校验** | ✅ 已完成 | `WidgetDsl.ets` 定义 **12 套模板**（4 基础 + `journal_sticker` 手帐 + 7 张 awe0_io 场景卡）× 2 种尺寸 × 7 套预设色板；`normalizeWidgetDsl` 自动补齐默认值、色值校验回退、模板与尺寸强绑定、主题别名兼容；`motion_type` 动效字段全链路（DSL → 绑定载荷 → 工具执行器） |
-| **FormExtensionAbility** | ✅ 已完成（模拟器+真机实测） | `PinCardFormAbility`：`onAddForm` 同步返回兜底首帧防白屏 + 异步补帧；`onFormEvent` 处理 `message` 消息不拉起 App 刷新；`onUpdateForm` 定时刷新与跨日归零；按 `formId` 串行化事件队列 + 内存映射兜底，**实测 0.76 秒内连点 5 次 +5 零丢失** |
-| **SDUI 渲染器** | ✅ 已完成 | `SduiTemplates.ets` 12 套原子模板：4 基础模板 + `journal_sticker` + 7 张场景卡（`umbrella_weather` / `queue_number` / `bath_temp` / `store_receipt` / `laundry_timer` / `night_light` / `train_arrival`）；卡片入口 `WidgetCard2x2` / `WidgetCard2x4` 带**容器尺寸模板白名单**；场景卡背景渐变收敛到组件内部保证任意入口风格统一 |
-| **RDB 数据仓储** | ✅ 已完成 | `WidgetRepository` 两张表（`widgets` 存 DSL 与上屏/重置日状态，`form_widget_map` 存 `formId↔widgetId`）；事务保护读写、增量 Patch 保留 `current`、跨天自动归零、`on_screen` 移除回写、消除 N+1 |
+| **卡片 DSL 与校验** | ✅ 已完成 | `WidgetDsl.ets` 定义 **17 套模板**（4 基础 + `journal_sticker` 手帐 + 7 张 awe0_io 场景卡 + `custom_card` 组件树 + `daily_schedule`/`daily_steps`/`daily_brief` 日程/步数/日报 + `photo_frame` 相框）× 2 种尺寸 × 7 套预设色板；`normalizeWidgetDsl` 自动补齐默认值、色值校验回退、模板与尺寸强绑定、主题别名兼容；`motion_type`、`tasks_json`、`custom_spec`、`sticker_spec`、`photo_*` 字段全链路（DSL → 绑定载荷 → 工具执行器） |
+| **FormExtensionAbility** | ✅ 已完成（模拟器+真机实测） | `PinCardFormAbility`：`onAddForm` 同步返回兜底首帧防白屏 + 异步补帧；`onFormEvent` 处理 `message` 消息不拉起 App 刷新；`onUpdateForm` 定时刷新与跨日归零；按 `formId` 串行化事件队列 + 内存映射兜底，**实测 0.76 秒内连点 5 次 +5 零丢失**；`form_config.json` 注册 2×2 / 2×4 / 手帐（2×2+2×4）三个卡片入口 |
+| **SDUI 渲染器** | ✅ 已完成 | `SduiTemplates.ets` + 专用渲染器覆盖全部 17 套模板：4 基础 + `journal_sticker` + 7 张场景卡（`umbrella_weather` / `queue_number` / `bath_temp` / `store_receipt` / `laundry_timer` / `night_light` / `train_arrival`）+ `daily_schedule` / `daily_steps` / `daily_brief` + `photo_frame`（`PhotoFrameCard`）+ `custom_card`（`CustomCardRenderer`）；卡片入口 `WidgetCard2x2` / `WidgetCard2x4` / `WidgetCardJournal` 带**容器尺寸模板白名单**；场景卡背景渐变收敛到组件内部保证任意入口风格统一 |
+| **RDB 数据仓储** | ✅ 已完成 | `WidgetRepository` 两张表（`widgets` 存 DSL 与上屏/重置日状态，`form_widget_map` 存 `formId↔widgetId`）；事务保护读写、增量 Patch 保留 `current`、跨天自动归零、`on_screen` 移除回写、支持删除卡片；刷新链路按 `data_source` 分支拉取真实数据（`calendar_next` / `health_steps` / `weather_commute` / `app_usage` / `daily_brief`） |
 | **加桌链路** | ⚠️ 部分受限（见「三、已知限制」） | 已封装官方 `AddFormMenuItem`（在 `bindMenu` 的 `MenuItem` 容器中）+ 官方自定义参数通道 `PARAM_FORM_CUSTOMIZE_KEY`；桌面长按图标 → 卡片图库添加在**模拟器与真机均实测通过** |
-| **LLM Tool Calling 层** | ✅ 已完成（本地 LLM 模拟器+真机端到端通过） | 标准 OpenAI 兼容工具定义（`create_widget` / `update_widget` / `log_widget_progress` / `request_system_permission`）与 System Prompt；`requestInStream` SSE 流式解析、`reasoning_content` 首片即触发 Thinking（消除思考空窗）、增量 `tool_calls` 按 `index` 合并、`tool_call_id` 归一化、HTTP 4xx/5xx 与流内 error 透传 UI、空闲超时看门狗 |
+| **LLM Tool Calling 层** | ✅ 已完成（本地 LLM 模拟器+真机端到端通过） | 标准 OpenAI 兼容工具定义（`create_widget` / `update_widget` / `log_widget_progress` / `request_system_permission`）与 System Prompt（17 套模板与 5 类 `data_source` 使用指引、动态上下文注入）；`requestInStream` SSE 流式解析、`reasoning_content` 首片即触发 Thinking、增量 `tool_calls` 按 `index` 合并、`tool_call_id` 归一化、HTTP 4xx/5xx 与流内 error 透传 UI、空闲超时看门狗；设置面板支持在线/模拟切换、Base URL/Key/Model 持久化与「测试连接」 |
 | **模拟数据引擎** | ✅ 已完成 | `MockAgentEngine` 无需 API Key 即可体验建卡、换色、打卡、权限申请与猫咪喂食提醒；新建意图优先于打卡/换色，支持中文数字与「撤销」 |
+| **真实设备数据源** | ✅ 已完成 | `DeviceDataService`：Calendar Kit 读取今日日程与下一场（`calendar_next`）、SensorServiceKit 计步传感器今日步数（`health_steps`）、`bundleState` 统计本应用使用时长（`app_usage`）；`WeatherService`：Location Kit 定位 + Open-Meteo 免费 API（无需 Key）输出降水概率/天气词/温度；任一取数失败均返回兜底值不阻断渲染 |
+| **路径 B 组件树 DSL** | ✅ 已完成 | `CustomCardDsl.ets` + `CustomCardRenderer.ets`：LLM 输出 `column`/`row`/`text`/`sticker`/`spacer`/`divider`/`button` 组件树（含样式与动效声明），端侧递归渲染；节点深度/数量/数值上下限与 HEX 色校验，非法节点丢弃 |
+| **照片相框卡** | ✅ 已完成（选图链路真机验证中） | `PhotoFrameService` 调系统相册选图并复制到应用沙箱（永久路径）；`PhotoFrameCard` 支持拍立得/海报/台历三种样式；详情页支持图片缩放、裁剪模式切换、换样式与重新选图 |
+| **AI 生成贴纸** | ⚠️ 部分完成 | `AiStickerArt.ets` 定义矢量指令集 `StickerSpec`（M/L/Q/C/E/R/Z 指令）+ `normalizeStickerSpec` 端侧收敛 + Canvas/PixelMap 渲染与缓存，DSL `sticker_spec` 与 Prompt 已接入并有单测；卡片/对话内展示链路尚未接入 |
 | **UI/UX 视觉** | ✅ 持续打磨中（真机多轮验证） | 参考 SmallWorks 风格：奶油白底、Onboarding（欢迎卡片墙 + 选 Bot 页）、极简对话流 + 深色胶囊指令、Canvas 点阵粒子 Thinking（圆环→水滴→柱状图循环）、半屏「Your widget」Sheet、卡片详情页、Routines 页 |
 | **动效图标体系** | ✅ 已完成 | `AnimatedIcons.ets` 基于 [animateicons.in](https://animateicons.in) 原版矢量与关键帧参数，用 ArkUI 原生 `Path` / `Circle` + `animateTo` 实现 15+ 个动效图标（Tab、菜单、滑杆、纸飞机、麦克风、铅笔、机器人、铃铛、重置箭头等）；修复了缺失 `@State` 与对称旋转不可见问题 |
 | **猫咪喂食提醒场景** | ✅ 已完成（双引擎实测通过） | `bot_cat`（喵呜）专属卡片与 Canvas 猫咪画像；`reminderAgentManager` 优先、配额受限时自动降级写入 **Calendar Kit 日历事件提醒**（普通 `WRITE_CALENDAR` 权限无需白名单，真机实测写入成功） |
 | **LLM 配置持久化** | ✅ 已完成 | 基于 `Preferences` 本地持久化 Base URL / API Key / Model / 在线模拟开关，重启不丢 |
-| **手绘贴纸体系** | ✅ 已完成（真机验证） | `StickerArt.ets` 39 款 Canvas 矢量贴纸（含电车/小黄鸭/洗衣机/台灯/饭团），白色模切边 + 微倾斜 + 投影；支持 emoji 与 `:sticker[name]`，手写 UTF-16 代理对解码解决 ArkTS emoji 漏解析；`RichStickerText.ets` 用 `Text + Span + ImageSpan` 真内联，贴纸随文字换行 |
+| **手绘贴纸体系** | ✅ 已完成（真机验证） | `StickerArt.ets` **49 款** Canvas 矢量贴纸（含电车/小黄鸭/洗衣机/台灯/饭团及手机/钥匙/眼镜/充电宝/身份证/车钥匙/耳机/水杯/钱包等 10 款出门物品），白色模切边 + 微倾斜 + 投影；支持 emoji、同义词与 `:sticker[name]`，手写 UTF-16 代理对解码解决 ArkTS emoji 漏解析；`RichStickerText.ets` 用 `Text + Span + ImageSpan` 真内联，贴纸随文字换行 |
 | **awe0_io 场景卡与动效** | ✅ 已完成（真机验证） | 参考 @awe0_io「在日本的一天」：出门前天气（雨伞+降水概率+带伞确认）、拉面叫号（翻牌大数字+我的号便签）、泡澡水温（小黄鸭+水波）、便利店账单（小票+合计）、洗衣机倒计时（滚筒旋转）、小夜灯开关（toggle）、电车到站（LED+站台号）；6 种动效原语全部上线 |
-| **Chat/Bot 人格化** | ✅ 已完成（真机多轮验证） | 参考 pi-bunny 重做：六人格天空、Canvas 光晕吉祥物、右侧 Persona Dock（贴边深色胶囊 + 选中微凸）、玻璃 Header、行内思考、流式发光光标、键盘聚焦紧凑 Composer；修复 18 个图标点击穿透、人设串台、回复双份闪现、取消竞态 |
+| **Chat/Bot 人格化** | ✅ 已完成（真机多轮验证） | 参考 pi-bunny 重做：六人格天空、Canvas 光晕吉祥物、右侧 Persona Dock（贴边深色胶囊 + 选中微凸）、玻璃 Header、行内思考可展开折叠、流式发光光标、键盘聚焦紧凑 Composer、+/素材图片发送；修复 18 个图标点击穿透、人设串台、回复双份闪现、取消竞态 |
+| **Widgets 管理** | ✅ 已完成 | CardsTab 支持删除卡片、详情页 `···` 菜单「AI 修改」跳转对话聚焦该卡二次修改；`+ 相框` 入口选图直接建卡，相框卡专属编辑面板 |
 
 ### 2.2 进行中 / 尚未实现
 
-- **首发 Bot 矩阵真实数据源接入（部分未完成）**：
-  - 习惯/打卡（`manual`）与猫咪提醒已跑通；
-  - 步数/热量（Health Service Kit）、通勤天气（Location Kit + 天气 API）、日程读取（Calendar Kit 读取）在卡片刷新链路中**仍为接口占位**，`data_source` 字段已预留。
-- **「例程（Routines）」页的主动提醒开关**：UI 与开关状态反馈已完成，开关与具体通知调度任务的绑定尚未接通（猫咪定时提醒已在建卡时通过 `CatReminderService` 落地）。
+- **AI 生成贴纸展示链路**：`StickerSpec` 校验与 Canvas 渲染已实现，但尚未接入卡片渲染与对话内联贴纸（`RichStickerText` 仍只支持 49 款内置贴纸）。
+- **热量数据源**：`health_steps`（计步传感器）已接入；`health_calories` 仅在权限与枚举中预留，尚未接入真实数据源。
+- **「例程（Routines）」页的主动提醒开关**：UI 与开关状态反馈已完成，但开关仅本地状态，未与通知调度任务绑定（猫咪定时提醒已在建卡时通过 `CatReminderService` 落地）。
 - **一键加桌在 HarmonyOS 7 设备上的系统兼容兜底**：计划接入点击失败后引导「桌面长按添加」的交互。
-- **单元测试覆盖**：当前本地单测 8 项全部通过，后续补充仓储与 SDUI 映射测试。
-- **AI 生成贴纸素材**：当前贴纸为代码写死的 Canvas 矢量，后续接入生图模型（用户描述 → 生成 PNG → 缓存复用，`image: {source:'generated', prompt}` 进 DSL）。
-- **组件树 DSL（路径 B）**：当前为「模板 + 参数 + 动效」的路径 A，后续评估升级为「组件树 + 样式 + 动效声明」的通用 DSL，让 AI 能创造全新布局。
-- **场景卡真实桌面上屏验证**：7 张场景卡的 App 内预览与动效已验证，桌面端上屏（含动效在 FormExtension 进程的表现）待手动加桌确认。
+- **单元测试覆盖**：本地单测 10 项，覆盖 Prompt/工具定义、DSL 校验、模拟引擎、猫咪提醒、贴纸解析、手帐、AI 贴纸与组件树 DSL；仓储与 SDUI 渲染映射测试尚缺。
+- **场景卡/相框卡桌面端上屏验证**：App 内预览与动效已验证，桌面端上屏（含动效在 FormExtension 进程的表现、相框图片跨进程读取）待手动加桌确认。
+- **文档同步**：`docs/widget-sdui-skeleton.md` 等文档内容早于路径 B、相框卡与设备数据源。
 
 ---
 
@@ -69,7 +72,7 @@ PinCat 的目标是用一句话把用户的追踪/提醒需求变成桌面上「
 | 路径 | 思路 | 结论 |
 |---|---|---|
 | **A：模板库 + 参数化动效**（当前） | 端侧预置模板与动效原语，LLM 只「选模板 + 填参数 + 选动效」 | ✅ 已落地，稳定不崩、性能可控 |
-| **B：通用组件树 DSL**（中期） | DSL 升级为「组件树 + 样式 + 动效声明」，LLM 输出整棵 JSON 树，端侧通用渲染器 + 动效解释器 | 可创造全新布局，需严格 Schema 校验与性能上限 |
+| **B：通用组件树 DSL**（已落地，`custom_card`） | DSL 升级为「组件树 + 样式 + 动效声明」，LLM 输出整棵 JSON 树，端侧通用渲染器 + 动效解释器 | ✅ 已通过 `CustomCardDsl` + `CustomCardRenderer` 实现，节点类型与上限受控 |
 | **C：AI 直接生成 ArkTS** | HarmonyOS 不支持动态加载执行 ArkTS | ❌ 排除 |
 
 ### 当前链路（路径 A）
@@ -98,7 +101,7 @@ create_widget { template: 'queue_number', current: 42, subtitle: '排队中', mo
 
 ### 贴纸素材
 
-当前 39 款贴纸为 `StickerArt.ets` 代码写死的 Canvas 矢量（24×24 坐标系，白色模切边 + 描边 + 投影）。后续接入生图模型实现「用户描述 → 生成 PNG → 缓存复用」的素材 AI 化。
+当前 49 款内置贴纸为 `StickerArt.ets` 代码写死的 Canvas 矢量（24×24 坐标系，白色模切边 + 描边 + 投影），并新增 AI 生成贴纸指令集 `AiStickerArt.ets`（LLM 输出矢量绘制指令 `StickerSpec`，端侧 Canvas 渲染并缓存 PixelMap，未走生图模型）；展示链路尚未接入卡片与对话。
 
 ---
 
@@ -132,11 +135,11 @@ entry/src/main/ets/
 │       └── RoutinesTab.ets                  # 例程页（动效图标 + 开关）
 ├── widget/
 │   ├── model/WidgetDsl.ets                  # 统一卡片 DSL、强校验、WidgetPatch
-│   ├── data/WidgetRepository.ets            # RDB 仓储、事务、增量 Patch、上屏映射
 │   ├── extension/PinCardFormAbility.ets     # 卡片扩展 Ability（生命周期、事件队列、静默刷新）
-│   ├── sdui/                                # 7 套主题色板（ThemePalette）+ 12 套 SDUI 模板（SduiTemplates）+ 手帐卡（JournalStickerCard）
-│   ├── pages/                               # WidgetCard2x2 / WidgetCard2x4 卡片入口（@LocalStorageProp）
-│   └── components/                          # PinToDesktopButton（官方加桌封装）、WidgetPreview（App 内预览）
+│   ├── data/                                # WidgetRepository（RDB 仓储/事务/Patch/上屏映射）+ DeviceDataService（日历/步数/使用时长）+ WeatherService（定位+Open-Meteo）+ PhotoFrameService（选图入沙箱）
+│   ├── sdui/                                # ThemePalette + SduiTemplates（17 套模板）+ JournalStickerCard + PhotoFrameCard + CustomCardDsl/Renderer（路径 B）
+│   ├── pages/                               # WidgetCard2x2 / WidgetCard2x4 / WidgetCardJournal 卡片入口（@LocalStorageProp）
+│   └── components/                          # PinToDesktopButton（官方加桌封装）、WidgetPreview（App 内预览）、JournalPushButton
 ├── ai/
 │   ├── llm/OpenAiToolClient.ets             # OpenAI 兼容流式 SSE 客户端 + 多轮 Tool Calling Agent 循环
 │   ├── prompt/WidgetPromptAndTools.ets      # System Prompt（动态上下文注入）+ 4 个工具 JSON Schema
@@ -144,7 +147,7 @@ entry/src/main/ets/
 │   └── permission/SystemPermissionGateway.ets # 权限检查与申请网关
 ├── pet/CatReminderService.ets               # 代理提醒 + 日历提醒双引擎、下次喂食纯函数
 ├── mock/MockAgentEngine.ets                 # 本地规则模拟引擎（免 Key 演示）
-└── design/                                  # PinTokens 色板、StickerArt 39 款手绘贴纸、RichStickerText 内联贴纸文本、BotCharacter/CatPortrait Canvas 角色、AnimatedIcons 动效图标
+└── design/                                  # PinTokens 色板、StickerArt 49 款手绘贴纸、AiStickerArt AI 贴纸指令集、RichStickerText 内联贴纸文本、BotCharacters/CatPortrait/PinMascot/ThinkingParticles、PersonaTheme、AnimatedIcons 动效图标
 ```
 
 ---
