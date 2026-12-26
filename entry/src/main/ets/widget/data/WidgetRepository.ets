@@ -398,9 +398,25 @@ export class WidgetRepository {
   }
 
   /**
-   * 已上屏的 widget_id 列表（on_screen 由 bindForm/removeForm 维护）。
+   * 以 form_widget_map 为唯一真相校正 on_screen。
+   * 桌面实例被删除时 onRemoveForm 可能不触发（重装/旧版本），留下孤儿标记，
+   * 所以每次查询前按「映射表里还有没有它」重算一遍。
+   */
+  async reconcileOnScreen(): Promise<void> {
+    const store = await this.getStore();
+    await store.executeSql(
+      `UPDATE ${TABLE_WIDGETS} SET on_screen =
+         CASE WHEN EXISTS (SELECT 1 FROM ${TABLE_FORM_MAP} m WHERE m.widget_id = ${TABLE_WIDGETS}.widget_id) THEN 1 ELSE 0 END
+       WHERE on_screen <>
+         CASE WHEN EXISTS (SELECT 1 FROM ${TABLE_FORM_MAP} m WHERE m.widget_id = ${TABLE_WIDGETS}.widget_id) THEN 1 ELSE 0 END`
+    );
+  }
+
+  /**
+   * 已上屏的 widget_id 列表（以 form_widget_map 为准，查询前先校正 on_screen）。
    */
   async listOnScreenIds(): Promise<string[]> {
+    await this.reconcileOnScreen();
     const store = await this.getStore();
     const rs = await store.querySql(`SELECT widget_id FROM ${TABLE_WIDGETS} WHERE on_screen = 1`);
     const ids: string[] = [];
@@ -418,6 +434,7 @@ export class WidgetRepository {
    * 一次查询取回全部卡片（含 on_screen），消除 N+1。
    */
   async listWidgets(): Promise<WidgetDsl[]> {
+    await this.reconcileOnScreen();
     const store = await this.getStore();
     const rs = await store.querySql(
       `SELECT widget_id, dsl_json, reset_day, on_screen FROM ${TABLE_WIDGETS} ORDER BY updated_at DESC LIMIT 50`
