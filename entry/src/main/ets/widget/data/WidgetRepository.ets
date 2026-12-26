@@ -19,6 +19,15 @@ const DB_NAME = 'pincard_widget.db';
 const TABLE_WIDGETS = 'widgets';
 const TABLE_FORM_MAP = 'form_widget_map';
 
+/** 桌面上的一个壳子实例 */
+export class BoundFormInfo {
+  formId: string = '';
+  widgetId: string = '';
+  size: string = '2x2';
+  title: string = '';
+  template: string = '';
+}
+
 const SQL_CREATE_WIDGETS = `CREATE TABLE IF NOT EXISTS ${TABLE_WIDGETS} (
   widget_id TEXT PRIMARY KEY,
   dsl_json TEXT NOT NULL,
@@ -398,6 +407,36 @@ export class WidgetRepository {
   }
 
   /**
+   * 列出桌面上所有 PinCat 壳子：formId + 当前绑定的 widgetId + 该卡的尺寸/标题。
+   * 用于推送前让用户选择目标壳（方案 B：多壳时弹列表，不再无差别全推）。
+   */
+  async listBoundForms(): Promise<BoundFormInfo[]> {
+    const store = await this.getStore();
+    const rs = await store.querySql(`SELECT form_id, widget_id FROM ${TABLE_FORM_MAP}`);
+    const out: BoundFormInfo[] = [];
+    try {
+      while (rs.goToNextRow()) {
+        const info = new BoundFormInfo();
+        info.formId = rs.getString(0);
+        info.widgetId = rs.getString(1);
+        out.push(info);
+      }
+    } finally {
+      rs.close();
+    }
+    // 补上每张壳子当前显示内容的尺寸与标题
+    for (let i = 0; i < out.length; i++) {
+      const dsl = await this.getWidget(out[i].widgetId);
+      if (dsl !== null) {
+        out[i].size = dsl.size;
+        out[i].title = dsl.title;
+        out[i].template = dsl.template;
+      }
+    }
+    return out;
+  }
+
+  /**
    * 以 form_widget_map 为唯一真相校正 on_screen。
    * 桌面实例被删除时 onRemoveForm 可能不触发（重装/旧版本），留下孤儿标记，
    * 所以每次查询前按「映射表里还有没有它」重算一遍。
@@ -537,21 +576,27 @@ export class WidgetRepository {
    * 直接把当前手帐卡片更新到桌面上所有已存在的 PinCat 卡片实例（无需拉起任何系统弹窗，立即生效）。
    * 返回成功更新的桌面卡片实例数（0 表示桌面还没有 PinCat 卡片）。
    */
-  async pushWidgetToDesktop(widgetId: string): Promise<number> {
+  async pushWidgetToDesktop(widgetId: string, targetFormIds: string[] = []): Promise<number> {
     const dsl = await this.getWidget(widgetId);
     if (dsl === null) {
       return 0;
     }
     this.rememberActiveJournal(widgetId);
     const store = await this.getStore();
-    const rs = await store.querySql(`SELECT form_id FROM ${TABLE_FORM_MAP}`);
     const formIds: string[] = [];
-    try {
-      while (rs.goToNextRow()) {
-        formIds.push(rs.getString(0));
+    if (targetFormIds.length > 0) {
+      for (let i = 0; i < targetFormIds.length; i++) {
+        formIds.push(targetFormIds[i]);
       }
-    } finally {
-      rs.close();
+    } else {
+      const rs = await store.querySql(`SELECT form_id FROM ${TABLE_FORM_MAP}`);
+      try {
+        while (rs.goToNextRow()) {
+          formIds.push(rs.getString(0));
+        }
+      } finally {
+        rs.close();
+      }
     }
     if (formIds.length === 0) {
       return 0;
