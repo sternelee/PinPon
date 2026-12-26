@@ -22,6 +22,12 @@ cardStorage.setOrCreate('weatherIcon', 'sun');
 cardStorage.setOrCreate('leadText', '今天是');
 cardStorage.setOrCreate('planText', '还有：');
 cardStorage.setOrCreate('laterText', '别忘了：');
+cardStorage.setOrCreate('photoUri', '');
+cardStorage.setOrCreate('photoFrame', 'polaroid');
+cardStorage.setOrCreate('imageZoom', 1.0);
+cardStorage.setOrCreate('imageFit', 'cover');
+cardStorage.setOrCreate('customSpecJson', '');
+cardStorage.setOrCreate('motionType', 'auto');
 
 @Entry(cardStorage)
 @Component
@@ -47,13 +53,20 @@ struct WidgetCard2x2Page {
   @LocalStorageProp('leadText') leadText: string = '今天是';
   @LocalStorageProp('planText') planText: string = '还有：';
   @LocalStorageProp('laterText') laterText: string = '别忘了：';
+  @LocalStorageProp('photoUri') photoUri: string = '';
+  @LocalStorageProp('photoFrame') photoFrame: string = 'polaroid';
+  @LocalStorageProp('imageZoom') imageZoom: number = 1.0;
+  @LocalStorageProp('imageFit') imageFit: string = 'cover';
+  @LocalStorageProp('customSpecJson') customSpecJson: string = '';
+  @LocalStorageProp('motionType') motionType: string = 'auto';
+
 
   build() {
     Column() {
       WidgetSduiRenderer({
         botId: this.botId,
         nextTriggerText: this.nextTriggerText,
-        template: (this.template === 'ring_counter' || this.template === 'quick_metric' || this.template === 'journal_sticker') ? this.template : 'quick_metric',
+        template: this.template,
         widgetId: this.widgetId,
         title: this.title,
         preset: this.preset,
@@ -71,7 +84,13 @@ struct WidgetCard2x2Page {
         weatherIcon: this.weatherIcon,
         leadText: this.leadText,
         planText: this.planText,
-        laterText: this.laterText
+        laterText: this.laterText,
+        photoUri: this.photoUri,
+        photoFrame: this.photoFrame,
+        imageZoom: this.imageZoom,
+        imageFit: this.imageFit,
+        customSpecJson: this.customSpecJson,
+        motionType: this.motionType
       })
     }
     .width('100%')
