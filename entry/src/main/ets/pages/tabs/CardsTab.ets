@@ -705,10 +705,11 @@ export struct CardsTab {
           .justifyContent(FlexAlign.Center)
         } else {
           Grid() {
-            ForEach(this.items, (item: CardListItem) => {
+            ForEach(this.items, (item: CardListItem, index: number) => {
               GridItem() {
                 this.tile(item)
               }
+              .transition(Transitions.staggerIn(index))
             }, (item: CardListItem) => item.key)
           }
           .columnsTemplate('1fr 1fr')

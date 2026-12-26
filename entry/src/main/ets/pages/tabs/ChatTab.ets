@@ -104,6 +104,7 @@ export struct ChatTab {
   @State plusTrigger: number = 0;
   @State showPlusMenu: boolean = false;
   @State sendTrigger: number = 0;
+  @State sendPressed: boolean = false;
   @State newChatTrigger: number = 0;
   @State settingsTrigger: number = 0;
   @State streamingReply: string = '';
@@ -916,6 +917,15 @@ export struct ChatTab {
           .borderRadius(19)
           .backgroundColor('#101625')
           .justifyContent(FlexAlign.Center)
+          .scale({ x: this.sendPressed ? 0.9 : 1.0, y: this.sendPressed ? 0.9 : 1.0 })
+          .animation({ duration: 140, curve: Curve.EaseOut })
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) {
+              this.sendPressed = true;
+            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+              this.sendPressed = false;
+            }
+          })
           .onClick(() => {
             this.dismissKeyboard();
             this.sendTrigger += 1;

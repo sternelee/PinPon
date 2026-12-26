@@ -77,11 +77,53 @@ export class Transitions {
       .combine(TransitionEffect.OPACITY)
       .animation({ duration: AnimDuration.page, curve: Curve.EaseOut });
   }
+  /** 交错入场：按 index 依次延迟浮现（卡片列表） */
+  static staggerIn(index: number): TransitionEffect {
+    const delayMs = Math.min(index, 8) * 45;
+    return TransitionEffect.OPACITY
+      .combine(TransitionEffect.translate({ y: 24 }))
+      .combine(TransitionEffect.scale({ x: 0.96, y: 0.96 }))
+      .animation({ duration: AnimDuration.normal, delay: delayMs, curve: Curve.EaseOut });
+  }
+
   /** 菜单：从触发点轻微放大 + 淡入 */
   static menuPop(): TransitionEffect {
     return TransitionEffect.scale({ x: 0.9, y: 0.9 })
       .combine(TransitionEffect.OPACITY)
       .combine(TransitionEffect.translate({ y: -8 }))
       .animation({ duration: AnimDuration.fast, curve: Curve.EaseOut });
+  }
+}
+
+/**
+ * 按压反馈：包裹任意内容，按下缩小到 0.94、松开回弹。
+ * 用法：Pressable({ onPress: () => {...} }) { Text('点我') }
+ * 用 @Builder 形式不便传内容，这里提供 onTouch 辅助 + scale 计算。
+ */
+@Component
+export struct Pressable {
+  @BuilderParam content: () => void = this.defaultContent;
+  onPress: () => void = () => {};
+  @State pressed: boolean = false;
+
+  @Builder
+  defaultContent() {}
+
+  build() {
+    Column() {
+      this.content()
+    }
+    .scale({ x: this.pressed ? 0.94 : 1.0, y: this.pressed ? 0.94 : 1.0 })
+    .animation({ duration: 140, curve: Curve.EaseOut })
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down) {
+        this.pressed = true;
+      } else if (event.type === TouchType.Up) {
+        this.pressed = false;
+        this.onPress();
+      } else if (event.type === TouchType.Cancel) {
+        this.pressed = false;
+      }
+    })
   }
 }
