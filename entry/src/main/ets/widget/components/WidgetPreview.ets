@@ -8,7 +8,7 @@ import { CustomCardRenderer } from '../sdui/CustomCardRenderer';
 import { PhotoFrameCard } from '../sdui/PhotoFrameCard';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { formBindingData, formProvider } from '@kit.FormKit';
-import { toBindingPayload } from '../sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../sdui/ThemePalette';
 
 /**
  * App 内卡片预览：与桌面 SDUI 同源 DSL。
@@ -35,7 +35,7 @@ export struct WidgetPreview {
       await repo.saveWidget(updated);
       const formIds = await repo.getBoundFormIds(updated.widgetId);
       if (formIds.length > 0) {
-        const binding = formBindingData.createFormBindingData(toBindingPayload(updated));
+        const binding = buildFormBinding(updated);
         for (let i = 0; i < formIds.length; i++) {
           formProvider.updateForm(formIds[i], binding).catch(() => {});
         }

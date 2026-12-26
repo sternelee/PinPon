@@ -4,7 +4,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { preferences } from '@kit.ArkData';
 import { WidgetRepository } from '../data/WidgetRepository';
 import { createDefaultWidget, WidgetDsl, WidgetTemplate } from '../model/WidgetDsl';
-import { toBindingPayload } from '../sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../sdui/ThemePalette';
 
 const TAG = 'PinCardFormAbility';
 const DOMAIN = 0x0F01;
@@ -124,7 +124,7 @@ export default class PinCardFormAbility extends FormExtensionAbility {
     } else {
       hilog.warn(DOMAIN, TAG, 'onAddForm missing formId');
     }
-    return formBindingData.createFormBindingData(toBindingPayload(firstFrame));
+    return buildFormBinding(firstFrame);
   }
 
   /**
@@ -214,7 +214,7 @@ export default class PinCardFormAbility extends FormExtensionAbility {
   }
 
   private async pushUpdate(formId: string, dsl: WidgetDsl): Promise<void> {
-    await formProvider.updateForm(formId, formBindingData.createFormBindingData(toBindingPayload(dsl)));
+    await formProvider.updateForm(formId, buildFormBinding(dsl));
   }
 
   /**

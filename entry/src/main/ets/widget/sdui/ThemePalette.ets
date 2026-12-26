@@ -1,5 +1,7 @@
 import { ThemePreset, WidgetDsl } from '../model/WidgetDsl';
 import { formatRemainText } from '../../pet/CatReminderService';
+import { formBindingData } from '@kit.FormKit';
+import { fileIo } from '@kit.CoreFileKit';
 
 export interface ThemePalette {
   bgStart: string;
@@ -150,4 +152,27 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     payload[keys[i]] = extraFields[keys[i]];
   }
   return payload;
+}
+
+/**
+ * 构造可推到桌面的 FormBindingData：在 toBindingPayload 基础上，
+ * 若卡片带本地照片（photo_frame），把文件描述符塞进 formImages，
+ * 桌面 Form 进程用 Image('memory://photo') 加载（跨进程读应用沙箱无权限）。
+ */
+export function buildFormBinding(dsl: WidgetDsl): formBindingData.FormBindingData {
+  const payload = toBindingPayload(dsl);
+  const uri = dsl.data.photoUri;
+  if (uri !== undefined && uri !== null && uri.length > 0) {
+    try {
+      const path = uri.startsWith('file://') ? uri.substring(7) : uri;
+      const file = fileIo.openSync(path, fileIo.OpenMode.READ_ONLY);
+      const images: Record<string, number> = { 'photo': (file as fileIo.File).fd };
+      payload['formImages'] = images;
+      // 桌面端用 memory://photo 引用，覆盖原沙箱路径
+      payload['photoUri'] = 'memory://photo';
+    } catch (e) {
+      // 打开失败则保留原路径，桌面端显示占位
+    }
+  }
+  return formBindingData.createFormBindingData(payload);
 }

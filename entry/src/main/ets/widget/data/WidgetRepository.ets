@@ -13,7 +13,7 @@ import {
   WidgetTemplate,
   toggleJournalTasksJson
 } from '../model/WidgetDsl';
-import { toBindingPayload } from '../sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../sdui/ThemePalette';
 
 const DB_NAME = 'pincard_widget.db';
 const TABLE_WIDGETS = 'widgets';
@@ -512,7 +512,7 @@ export class WidgetRepository {
     await this.saveWidget(base);
     const ids = await this.getBoundFormIds(widgetId);
     if (ids.length > 0) {
-      const binding = formBindingData.createFormBindingData(toBindingPayload(base));
+      const binding = buildFormBinding(base);
       for (let i = 0; i < ids.length; i++) {
         formProvider.updateForm(ids[i], binding).catch(() => {});
       }
@@ -556,7 +556,7 @@ export class WidgetRepository {
     if (formIds.length === 0) {
       return 0;
     }
-    const binding = formBindingData.createFormBindingData(toBindingPayload(dsl));
+    const binding = buildFormBinding(dsl);
     let okCount = 0;
     for (let i = 0; i < formIds.length; i++) {
       try {

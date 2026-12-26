@@ -9,7 +9,7 @@ import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetPreview } from '../../widget/components/WidgetPreview';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
 import { JournalPushButton } from '../../widget/components/JournalPushButton';
-import { toBindingPayload } from '../../widget/sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../../widget/sdui/ThemePalette';
 import { PinTokens } from '../../design/PinTokens';
 import { BotCharacter } from '../../design/BotCharacters';
 import {
@@ -150,7 +150,7 @@ export struct CardsTab {
     const repo = WidgetRepository.getInstance(this.ctx());
     await repo.saveWidget(updated);
     const ids = await repo.getBoundFormIds(updated.widgetId);
-    const binding = formBindingData.createFormBindingData(toBindingPayload(updated));
+    const binding = buildFormBinding(updated);
     for (let i = 0; i < ids.length; i++) {
       try {
         await formProvider.updateForm(ids[i], binding);

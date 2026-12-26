@@ -1,7 +1,7 @@
 import { bundleManager, Want } from '@kit.AbilityKit';
 import { AddFormMenuItem, AddFormOptions } from '@kit.ArkUI';
 import { formBindingData, formInfo } from '@kit.FormKit';
-import { toBindingPayload } from '../sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../sdui/ThemePalette';
 import { createDefaultWidget, WidgetDsl } from '../model/WidgetDsl';
 import { SquarePlusIcon } from '../../design/AnimatedIcons';
 import { preferences } from '@kit.ArkData';
@@ -57,7 +57,7 @@ export struct PinToDesktopButton {
 
   private firstFrame(): formBindingData.FormBindingData {
     const dsl: WidgetDsl = this.dsl !== null ? this.dsl : createDefaultWidget(this.widgetId);
-    return formBindingData.createFormBindingData(toBindingPayload(dsl));
+    return buildFormBinding(dsl);
   }
 
   @Prop overlayOnly: boolean = false;

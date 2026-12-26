@@ -10,7 +10,7 @@ import {
   WidgetTemplate
 } from '../../widget/model/WidgetDsl';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
-import { toBindingPayload } from '../../widget/sdui/ThemePalette';
+import { toBindingPayload, buildFormBinding } from '../../widget/sdui/ThemePalette';
 import { SystemPermissionGateway } from '../permission/SystemPermissionGateway';
 import { CatReminderService, computeNextFeedAt } from '../../pet/CatReminderService';
 
@@ -69,7 +69,7 @@ function strListField(obj: Record<string, Object>, key: string): string[] {
 async function pushToAllBoundForms(repo: WidgetRepository, dsl: WidgetDsl): Promise<number> {
   const formIds = await repo.getBoundFormIds(dsl.widgetId);
   let successCount = 0;
-  const binding = formBindingData.createFormBindingData(toBindingPayload(dsl));
+  const binding = buildFormBinding(dsl);
   for (let i = 0; i < formIds.length; i++) {
     try {
       await formProvider.updateForm(formIds[i], binding);
