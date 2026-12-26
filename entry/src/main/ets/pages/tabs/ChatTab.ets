@@ -8,6 +8,7 @@ import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
 import { pickPhotoUri } from '../../widget/data/PhotoFrameService';
+import { Transitions, AnimPreset } from '../../design/AnimTokens';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetDsl , createDefaultWidget } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
@@ -1085,6 +1086,7 @@ export struct ChatTab {
       }
       .width('100%')
       .justifyContent(FlexAlign.End)
+      .transition(Transitions.fadeSlideUp())
     } else {
       Column({ space: 6 }) {
         if (item.text.length > 0) {
@@ -1164,6 +1166,7 @@ export struct ChatTab {
         .id('pincard_sheet_preview')
         .width('100%')
         .alignItems(HorizontalAlign.Center)
+        .transition(Transitions.cardScaleIn())
 
         // 单张卡片预览，无需轮播锚点
         Blank().height(8)
@@ -1196,6 +1199,7 @@ export struct ChatTab {
       .width('100%')
       .backgroundColor('#FFFFFF')
       .borderRadius({ topLeft: 28, topRight: 28 })
+      .transition(Transitions.sheetFromBottom())
     }
     .width('100%')
     .height('100%')
