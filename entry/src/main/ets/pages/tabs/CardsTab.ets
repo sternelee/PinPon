@@ -36,6 +36,7 @@ export struct CardsTab {
   @State moreTrigger: number = 0;
   @State homeTrigger: number = 0;
   @State showEditPopup: boolean = false;
+  private listEntered: boolean = false;
   @State confirmDelete: boolean = false;
   @State showBotPopup: boolean = false;
   @State showHomePopup: boolean = false;
@@ -709,7 +710,7 @@ export struct CardsTab {
               GridItem() {
                 this.tile(item)
               }
-              .transition(Transitions.staggerIn(index))
+              .transition(this.listEntered ? TransitionEffect.IDENTITY : Transitions.staggerIn(index))
             }, (item: CardListItem) => item.key)
           }
           .columnsTemplate('1fr 1fr')
