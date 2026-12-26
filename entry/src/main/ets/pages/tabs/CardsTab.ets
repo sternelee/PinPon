@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
 import { pickPhotoUri, createFrameWithPhoto } from '../../widget/data/PhotoFrameService';
+import { Transitions, AnimPreset } from '../../design/AnimTokens';
 import { promptAction } from '@kit.ArkUI';
 import { formBindingData, formProvider } from '@kit.FormKit';
 import { WidgetDsl, createDefaultWidget, WidgetPatch, WidgetTemplate } from '../../widget/model/WidgetDsl';
@@ -453,6 +454,7 @@ export struct CardsTab {
       .width('100%')
       .height('100%')
       .backgroundColor(PinTokens.bgPage)
+      .transition(Transitions.pageFromRight())
 
       // 自绘气泡菜单：遮罩与菜单卡片是兄弟节点（避免父子 onClick 互相抢占）
       // 删除确认弹窗
@@ -703,10 +705,11 @@ export struct CardsTab {
           .justifyContent(FlexAlign.Center)
         } else {
           Grid() {
-            ForEach(this.items, (item: CardListItem) => {
+            ForEach(this.items, (item: CardListItem, index: number) => {
               GridItem() {
                 this.tile(item)
               }
+              .transition(Transitions.staggerIn(index))
             }, (item: CardListItem) => item.key)
           }
           .columnsTemplate('1fr 1fr')

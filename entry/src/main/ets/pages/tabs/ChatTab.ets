@@ -8,6 +8,7 @@ import { PromptContext } from '../../ai/prompt/WidgetPromptAndTools';
 import { ToolCallExecutor, PermissionCardData } from '../../ai/tools/ToolCallExecutor';
 import { SystemPermissionGateway } from '../../ai/permission/SystemPermissionGateway';
 import { pickPhotoUri } from '../../widget/data/PhotoFrameService';
+import { Transitions, AnimPreset } from '../../design/AnimTokens';
 import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { WidgetDsl , createDefaultWidget } from '../../widget/model/WidgetDsl';
 import { PinToDesktopButton } from '../../widget/components/PinToDesktopButton';
@@ -103,6 +104,7 @@ export struct ChatTab {
   @State plusTrigger: number = 0;
   @State showPlusMenu: boolean = false;
   @State sendTrigger: number = 0;
+  @State sendPressed: boolean = false;
   @State newChatTrigger: number = 0;
   @State settingsTrigger: number = 0;
   @State streamingReply: string = '';
@@ -915,6 +917,15 @@ export struct ChatTab {
           .borderRadius(19)
           .backgroundColor('#101625')
           .justifyContent(FlexAlign.Center)
+          .scale({ x: this.sendPressed ? 0.9 : 1.0, y: this.sendPressed ? 0.9 : 1.0 })
+          .animation({ duration: 140, curve: Curve.EaseOut })
+          .onTouch((event: TouchEvent) => {
+            if (event.type === TouchType.Down) {
+              this.sendPressed = true;
+            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+              this.sendPressed = false;
+            }
+          })
           .onClick(() => {
             this.dismissKeyboard();
             this.sendTrigger += 1;
@@ -1085,6 +1096,7 @@ export struct ChatTab {
       }
       .width('100%')
       .justifyContent(FlexAlign.End)
+      .transition(Transitions.fadeSlideUp())
     } else {
       Column({ space: 6 }) {
         if (item.text.length > 0) {
@@ -1164,6 +1176,7 @@ export struct ChatTab {
         .id('pincard_sheet_preview')
         .width('100%')
         .alignItems(HorizontalAlign.Center)
+        .transition(Transitions.cardScaleIn())
 
         // 单张卡片预览，无需轮播锚点
         Blank().height(8)
@@ -1196,6 +1209,7 @@ export struct ChatTab {
       .width('100%')
       .backgroundColor('#FFFFFF')
       .borderRadius({ topLeft: 28, topRight: 28 })
+      .transition(Transitions.sheetFromBottom())
     }
     .width('100%')
     .height('100%')
