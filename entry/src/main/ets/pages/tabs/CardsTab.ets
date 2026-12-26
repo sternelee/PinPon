@@ -710,7 +710,6 @@ export struct CardsTab {
               GridItem() {
                 this.tile(item)
               }
-              .transition(this.listEntered ? TransitionEffect.IDENTITY : Transitions.staggerIn(index))
             }, (item: CardListItem) => item.key)
           }
           .columnsTemplate('1fr 1fr')
