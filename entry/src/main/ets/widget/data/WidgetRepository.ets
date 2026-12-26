@@ -581,6 +581,12 @@ export class WidgetRepository {
     if (dsl === null) {
       return 0;
     }
+    // 尺寸匹配：2x4 模板推到 2x2 壳子会被裁，过滤掉不匹配的壳子
+    const allForms = await this.listBoundForms();
+    const sizeOf = new Map<string, string>();
+    for (let i = 0; i < allForms.length; i++) {
+      sizeOf.set(allForms[i].formId, allForms[i].size);
+    }
     this.rememberActiveJournal(widgetId);
     const store = await this.getStore();
     const formIds: string[] = [];
@@ -604,6 +610,11 @@ export class WidgetRepository {
     const binding = buildFormBinding(dsl);
     let okCount = 0;
     for (let i = 0; i < formIds.length; i++) {
+      // 尺寸不匹配跳过（2x4 模板推到 2x2 壳子会显示不全）
+      const formSize = sizeOf.get(formIds[i]);
+      if (formSize !== undefined && formSize !== dsl.size) {
+        continue;
+      }
       try {
         // 先改映射指向当前手帐 widgetId，保证后续桌面点事项划线直接写这张手帐
         await store.executeSql(

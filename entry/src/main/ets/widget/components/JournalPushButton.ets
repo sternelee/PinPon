@@ -16,6 +16,7 @@ export struct JournalPushButton {
   @State private busy: boolean = false;
   @State private showPicker: boolean = false;
   @State private forms: BoundFormInfo[] = [];
+  @State private currentSize: string = '2x2';
 
   private async doPush(targetFormIds: string[]): Promise<void> {
     try {
@@ -38,6 +39,8 @@ export struct JournalPushButton {
     this.busy = true;
     try {
       const repo = WidgetRepository.getInstance(this.getUIContext().getHostContext()!);
+      const currentDsl = await repo.getWidget(this.widgetId);
+      this.currentSize = currentDsl !== null ? currentDsl.size : '2x2';
       const forms = await repo.listBoundForms();
       if (forms.length === 0) {
         promptAction.showToast({ message: '桌面暂无卡片：长按 PinCat 图标 →「卡片」添加一个，再回来推送' });
@@ -80,7 +83,7 @@ export struct JournalPushButton {
       .width('100%')
       .padding({ left: 20, right: 16, top: 8, bottom: 12 })
 
-      // 壳子列表
+      // 壳子列表（尺寸不匹配的置灰不可选）
       ForEach(this.forms, (form: BoundFormInfo, index: number) => {
         Row({ space: 12 }) {
           Column({ space: 4 }) {
@@ -88,16 +91,18 @@ export struct JournalPushButton {
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
               .fontColor('#2F2A25')
-            Text(form.title.length > 0 ? `当前：${form.title} · ${form.size}` : `尺寸 ${form.size}`)
+            Text(form.size !== this.currentSize
+              ? `尺寸 ${form.size} · 与当前卡片 ${this.currentSize} 不匹配`
+              : (form.title.length > 0 ? `当前：${form.title} · ${form.size}` : `尺寸 ${form.size}`))
               .fontSize(12)
-              .fontColor('#8B8478')
+              .fontColor(form.size !== this.currentSize ? '#C08497' : '#8B8478')
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Text('推送 ›')
+          Text(form.size !== this.currentSize ? '不可推送' : '推送 ›')
             .fontSize(14)
-            .fontColor('#D48B1C')
+            .fontColor(form.size !== this.currentSize ? '#C4BDB4' : '#D48B1C')
             .fontWeight(FontWeight.Medium)
         }
         .width('100%')
@@ -105,7 +110,12 @@ export struct JournalPushButton {
         .backgroundColor('#FFFFFF')
         .borderRadius(14)
         .margin({ left: 16, right: 16, bottom: 10 })
+        .opacity(form.size !== this.currentSize ? 0.5 : 1.0)
         .onClick(() => {
+          if (form.size !== this.currentSize) {
+            promptAction.showToast({ message: '尺寸不匹配：请换一张同尺寸的桌面卡片' });
+            return;
+          }
           this.showPicker = false;
           this.doPush([form.formId]);
         })

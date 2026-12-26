@@ -313,7 +313,10 @@ function defaultSubtitleFor(template: WidgetTemplate): string {
 
 export function createDefaultWidget(widgetId: string, template: WidgetTemplate = 'ring_counter', sizeOverride?: string): WidgetDsl {
   const isJournal = template === 'journal_sticker';
-  const isWide = template === 'trend_bars' || template === 'brief_insight' || (isJournal && sizeOverride !== '2x2');
+  // 内容较高的模板默认 2x4：趋势/简报/日报（日程+步数+天气三块）/日程列表/步数趋势
+  const isWide = template === 'trend_bars' || template === 'brief_insight'
+    || template === 'daily_brief' || template === 'daily_schedule' || template === 'daily_steps'
+    || (isJournal && sizeOverride !== '2x2');
   const titleMap: Record<string, string> = {
     'ring_counter': '喝水打卡', 'quick_metric': '今日打卡', 'journal_sticker': '今日手帐',
     'umbrella_weather': '出门前', 'queue_number': '拉面叫号', 'bath_temp': '泡澡',
