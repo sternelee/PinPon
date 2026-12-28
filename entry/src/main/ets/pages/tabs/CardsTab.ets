@@ -80,10 +80,30 @@ export struct CardsTab {
           dsl.data.source = 'daily_brief';
         }
         await repo.saveWidget(dsl);
-      } else if (demoIds[i] === 'demo_custom' && existing.data.customSpecJson.length === 0) {
+      } else {
+        // 旧版本创建的演示卡可能 title 为空或缺 particleType，补齐
+        let needSave = false;
+        if (existing!.title.length === 0) {
+          const fresh = createDefaultWidget(demoIds[i], demoTemplates[i]);
+          existing!.title = fresh.title;
+          needSave = true;
+        }
+        if (demoIds[i] === 'demo_lamp' && existing!.data.particleType === 'none') {
+          existing!.data.particleType = 'stars';
+          needSave = true;
+        }
+        if (demoIds[i] === 'demo_umbrella' && existing!.data.particleType === 'none') {
+          existing!.data.particleType = 'rain';
+          needSave = true;
+        }
+        if (needSave) {
+          await repo.saveWidget(existing!);
+        }
+      }
+      if (demoIds[i] === 'demo_custom' && existing!.data.customSpecJson.length === 0) {
         // 旧版本 demo_custom 没存上 spec，补齐
-        existing.data.customSpecJson = this.demoCustomSpecJson();
-        await repo.saveWidget(existing);
+        existing!.data.customSpecJson = this.demoCustomSpecJson();
+        await repo.saveWidget(existing!);
       }
     }
     // 天气/日报需要定位权限：先检查，未授予则申请一次（仅首次）
