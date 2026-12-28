@@ -3,6 +3,7 @@ import { CatPortrait } from '../../design/CatPortrait';
 import { JournalStickerCard, StickerGlyph } from './JournalStickerCard';
 import { CustomCardRenderer } from './CustomCardRenderer';
 import { PhotoFrameCard } from './PhotoFrameCard';
+import { ParticleCanvas } from '../../design/ParticleCanvas';
 
 /** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
 export function stickerForWidget(botId: string, title: string, template: string): string {
@@ -482,6 +483,7 @@ export struct UmbrellaWeatherCard {
   @Prop subtitle: string = '';       // 确认状态（如「带上了」）
   @Prop accentColor: string = '#F7C948';
   @Prop motionType: string = 'auto';
+  @Prop particleType: string = 'none';
   @State brought: boolean = false;
   @State swayAngle: number = -5;
   @State rainY: number = 0;
@@ -499,7 +501,15 @@ export struct UmbrellaWeatherCard {
   }
 
   build() {
-    Column({ space: 0 }) {
+    Stack({ alignContent: Alignment.TopStart }) {
+      // 粒子层：雨天背景（不影响布局）
+      if (this.motionType !== 'none' && (this.particleType === 'rain' || this.particleType === 'none')) {
+        ParticleCanvas({ type: this.particleType === 'none' ? 'rain' : this.particleType, density: 0.4, color: '#7A9ABF' })
+          .width('100%')
+          .height('100%')
+          .position({ x: 0, y: 0 })
+      }
+      Column({ space: 0 }) {
       // 顶部：标题 + 时间
       Row() {
         Text(this.title)
@@ -574,6 +584,7 @@ export struct UmbrellaWeatherCard {
     .padding(14)
     .alignItems(HorizontalAlign.Start)
     .linearGradient({ angle: 160, colors: [['#EAF4FF', 0.0], ['#F7FAFF', 1.0]] })
+    }
   }
 }
 
@@ -872,6 +883,7 @@ export struct NightLightCard {
   @Prop title: string = '小夜灯';
   @Prop subtitle: string = '晚安';
   @Prop motionType: string = 'auto';
+  @Prop particleType: string = 'none';
   @State lightOn: boolean = false;
   @State glowOpacity: number = 0.55;
 
@@ -1008,6 +1020,7 @@ export struct DailyScheduleCard {
   @Prop insight: string = '';       // 地点
   @Prop motionType: string = 'auto';
   @Prop cardSize: string = '2x2';
+  @Prop particleType: string = 'none';
   @State bellOpacity: number = 0.6;
 
   aboutToAppear(): void {
@@ -1072,6 +1085,7 @@ export struct DailyStepsCard {
   @Prop subtitle: string = '';
   @Prop motionType: string = 'auto';
   @Prop cardSize: string = '2x2';
+  @Prop particleType: string = 'none';
   @State shoeAngle: number = -8;
 
   aboutToAppear(): void {
@@ -1142,7 +1156,8 @@ export struct DailyBriefCard {
   @Prop tasksJson: string = '';     // 今日日程标题
   @Prop weatherIcon: string = 'sun';
   @Prop motionType: string = 'auto';
-  @Prop cardSize: string = '2x2';       // 2x2 紧凑版：标题+下一场+步数；2x4 完整版：含日程列表
+  @Prop cardSize: string = '2x2';
+  @Prop particleType: string = 'none';       // 2x2 紧凑版：标题+下一场+步数；2x4 完整版：含日程列表
   @State floatY: number = -3;
 
   aboutToAppear(): void {
@@ -1253,6 +1268,7 @@ export struct WidgetSduiRenderer {
   @Prop forceWide: boolean = false;
   @Prop lockedWide: boolean = false;
   @Prop cardSize: string = '2x2';
+  @Prop particleType: string = 'none';
   @Prop motionType: string = 'auto';
   @Prop customSpecJson: string = '';
   @Prop photoUri: string = '';
@@ -1312,7 +1328,7 @@ export struct WidgetSduiRenderer {
       } else if (this.template === 'laundry_timer') {
         LaundryTimerCard({ title: this.title, current: this.current, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'night_light') {
-        NightLightCard({ title: this.title, subtitle: this.subtitle, motionType: this.motionType })
+        NightLightCard({ title: this.title, subtitle: this.subtitle, motionType: this.motionType, particleType: this.particleType })
       } else if (this.template === 'train_arrival') {
         TrainArrivalCard({ title: this.title, current: this.current, subtitle: this.subtitle, motionType: this.motionType })
       } else if (this.template === 'ring_counter') {

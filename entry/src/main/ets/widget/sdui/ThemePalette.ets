@@ -141,6 +141,7 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     'customSpecJson': dsl.data.customSpecJson,
     'stickerSpecJson': dsl.data.stickerSpecJson,
     'motionType': dsl.data.motionType,
+    'particleType': dsl.data.particleType,
     'weatherTitle': dsl.data.weatherTitle,
     'weatherIcon': dsl.data.weatherIcon,
     'leadText': dsl.data.leadText,

@@ -29,6 +29,7 @@ cardStorage.setOrCreate('imageFit', 'cover');
 cardStorage.setOrCreate('customSpecJson', '');
 cardStorage.setOrCreate('motionType', 'auto');
 cardStorage.setOrCreate('cardSize', '2x2');
+cardStorage.setOrCreate('particleType', 'none');
 
 @Entry(cardStorage)
 @Component
@@ -61,6 +62,7 @@ struct WidgetCard2x4Page {
   @LocalStorageProp('customSpecJson') customSpecJson: string = '';
   @LocalStorageProp('motionType') motionType: string = 'auto';
   @LocalStorageProp('cardSize') cardSize: string = '2x2';
+  @LocalStorageProp('particleType') particleType: string = 'none';
 
 
   build() {
@@ -93,7 +95,8 @@ struct WidgetCard2x4Page {
         imageFit: this.imageFit,
         customSpecJson: this.customSpecJson,
         motionType: this.motionType,
-        cardSize: this.cardSize
+        cardSize: this.cardSize,
+        particleType: this.particleType
       })
     }
     .width('100%')

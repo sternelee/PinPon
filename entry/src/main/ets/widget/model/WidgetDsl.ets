@@ -33,6 +33,7 @@ export interface WidgetDataSpec {
   customSpecJson: string;   // 组件树 DSL（custom_card 模板的 CustomCardSpec JSON）
   stickerSpecJson: string;  // AI 贴纸绘制指令集（StickerSpec JSON，配合 stickerSpecKey 使用）
   motionType: string;       // 动效类型：auto/none/slide_loop/rotate_loop/float_loop/pulse_loop/blink_loop/flip_loop
+  particleType: string;     // 粒子效果：none/rain/snow/stars/bubbles（叠加在卡片背景上）
   weatherTitle: string;     // 天气词（如「晴天」）
   weatherIcon: string;      // 天气贴纸 key（如 sun / rain）
   leadText: string;         // 正文引导词（如「今天是」）
@@ -356,6 +357,7 @@ export function createDefaultWidget(widgetId: string, template: WidgetTemplate =
       customSpecJson: '',
       stickerSpecJson: '',
       motionType: 'auto',
+      particleType: 'none',
       weatherTitle: template === 'umbrella_weather' ? '小雨' : '晴天',
       weatherIcon: template === 'umbrella_weather' ? 'rain' : 'sun',
       leadText: '今天是',
@@ -437,6 +439,7 @@ export function normalizeWidgetDsl(rawJson: string, fallbackWidgetId: string): W
       customSpecJson: readString(dataRaw, 'custom_spec', base.data.customSpecJson),
       stickerSpecJson: readString(dataRaw, 'sticker_spec', base.data.stickerSpecJson),
       motionType: readString(dataRaw, 'motion_type', base.data.motionType),
+      particleType: readString(dataRaw, 'particle_type', base.data.particleType),
       weatherTitle: readString(dataRaw, 'weather_title', base.data.weatherTitle),
       weatherIcon: readString(dataRaw, 'weather_icon', base.data.weatherIcon),
       leadText: readString(dataRaw, 'lead_text', base.data.leadText),

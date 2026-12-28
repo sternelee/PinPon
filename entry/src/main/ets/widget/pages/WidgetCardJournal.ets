@@ -29,6 +29,7 @@ cardStorage.setOrCreate('imageFit', 'cover');
 cardStorage.setOrCreate('customSpecJson', '');
 cardStorage.setOrCreate('motionType', 'auto');
 cardStorage.setOrCreate('cardSize', '2x2');
+cardStorage.setOrCreate('particleType', 'none');
 
 /**
  * PinCat 手帐专属桌面卡片入口（支持 2*2 与 2*4 尺寸，内部按容器宽高比自适应窄版/宽版手帐排版）
@@ -64,6 +65,7 @@ struct WidgetCardJournalPage {
   @LocalStorageProp('customSpecJson') customSpecJson: string = '';
   @LocalStorageProp('motionType') motionType: string = 'auto';
   @LocalStorageProp('cardSize') cardSize: string = '2x2';
+  @LocalStorageProp('particleType') particleType: string = 'none';
 
 
   build() {
@@ -96,7 +98,8 @@ struct WidgetCardJournalPage {
         imageFit: this.imageFit,
         customSpecJson: this.customSpecJson,
         motionType: this.motionType,
-        cardSize: this.cardSize
+        cardSize: this.cardSize,
+        particleType: this.particleType
       })
     }
     .width('100%')
