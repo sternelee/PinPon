@@ -28,6 +28,7 @@ cardStorage.setOrCreate('imageZoom', 1.0);
 cardStorage.setOrCreate('imageFit', 'cover');
 cardStorage.setOrCreate('customSpecJson', '');
 cardStorage.setOrCreate('motionType', 'auto');
+cardStorage.setOrCreate('cardSize', '2x2');
 
 @Entry(cardStorage)
 @Component
@@ -59,6 +60,7 @@ struct WidgetCard2x2Page {
   @LocalStorageProp('imageFit') imageFit: string = 'cover';
   @LocalStorageProp('customSpecJson') customSpecJson: string = '';
   @LocalStorageProp('motionType') motionType: string = 'auto';
+  @LocalStorageProp('cardSize') cardSize: string = '2x2';
 
 
   build() {
@@ -90,7 +92,8 @@ struct WidgetCard2x2Page {
         imageZoom: this.imageZoom,
         imageFit: this.imageFit,
         customSpecJson: this.customSpecJson,
-        motionType: this.motionType
+        motionType: this.motionType,
+        cardSize: this.cardSize
       })
     }
     .width('100%')

@@ -37,6 +37,7 @@ export struct CardsTab {
   @State homeTrigger: number = 0;
   @State showEditPopup: boolean = false;
   private listEntered: boolean = false;
+  @State previewSize: string = '2x2';
   @State confirmDelete: boolean = false;
   @State showBotPopup: boolean = false;
   @State showHomePopup: boolean = false;
@@ -383,10 +384,41 @@ export struct CardsTab {
         .width('100%')
         .padding({ left: 12, right: 14, top: 12, bottom: 6 })
 
-        // 居中大卡片 + + Add 1
+        // 尺寸切换 Tab（2x2 / 2x4 双尺寸预览）
+        Row({ space: 0 }) {
+          Row() {
+            Text('2x2')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.previewSize === '2x2' ? '#2F2A25' : '#8B8478')
+          }
+          .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+          .backgroundColor(this.previewSize === '2x2' ? '#FFFFFF' : 'transparent')
+          .borderRadius(16)
+          .onClick(() => {
+            this.previewSize = '2x2';
+          })
+          Row() {
+            Text('2x4')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.previewSize === '2x4' ? '#2F2A25' : '#8B8478')
+          }
+          .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+          .backgroundColor(this.previewSize === '2x4' ? '#FFFFFF' : 'transparent')
+          .borderRadius(16)
+          .onClick(() => {
+            this.previewSize = '2x4';
+          })
+        }
+        .backgroundColor('#F0EBE3')
+        .borderRadius(20)
+        .margin({ bottom: 8 })
+
+        // 居中大卡片 + + Add 1（按选中尺寸渲染）
         Column({ space: 22 }) {
           Column() {
-            WidgetPreview({ dsl: this.selected!, compact: false, showPinHint: false })
+            WidgetPreview({ dsl: this.selected!, compact: false, showPinHint: false, forceSquare: this.previewSize === '2x2', previewSize: this.previewSize })
           }
           .id('pincard_detail_preview')
           .width(this.selected!.template === 'journal_sticker' ? '88%' : '72%')

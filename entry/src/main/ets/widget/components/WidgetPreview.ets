@@ -20,6 +20,7 @@ export struct WidgetPreview {
   @Prop showPinHint: boolean = false;
   @Prop forceSquare: boolean = false;
   @Prop isWidgetCard: boolean = false;
+  @Prop previewSize: string = '2x2';  // 详情页双尺寸预览：2x2 / 2x4
 
   private async handleJournalToggle(updatedTasksJson: string, current: number, target: number): Promise<void> {
     if (this.dsl === null) {
@@ -142,7 +143,8 @@ export struct WidgetPreview {
           insight: this.dsl!.data.insight,
           tasksJson: this.dsl!.data.tasksJson,
           weatherIcon: this.dsl!.data.weatherIcon,
-          motionType: this.dsl!.data.motionType
+          motionType: this.dsl!.data.motionType,
+          cardSize: this.previewSize
         })
       }
       .width('100%')

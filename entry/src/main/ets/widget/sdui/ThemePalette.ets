@@ -119,6 +119,7 @@ export function toBindingPayload(dsl: WidgetDsl, extraFields: Record<string, Obj
     'botId': dsl.botId,
     'template': dsl.template,
     'size': dsl.size,
+    'cardSize': dsl.size,
     'title': dsl.title,
     'preset': dsl.theme.preset,
     'accentColor': dsl.theme.accentColor,

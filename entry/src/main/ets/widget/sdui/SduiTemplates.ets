@@ -1007,6 +1007,7 @@ export struct DailyScheduleCard {
   @Prop subtitle: string = '';      // 下一场（timeText + title）
   @Prop insight: string = '';       // 地点
   @Prop motionType: string = 'auto';
+  @Prop cardSize: string = '2x2';
   @State bellOpacity: number = 0.6;
 
   aboutToAppear(): void {
@@ -1070,6 +1071,7 @@ export struct DailyStepsCard {
   @Prop target: number = 8000;
   @Prop subtitle: string = '';
   @Prop motionType: string = 'auto';
+  @Prop cardSize: string = '2x2';
   @State shoeAngle: number = -8;
 
   aboutToAppear(): void {
@@ -1140,6 +1142,7 @@ export struct DailyBriefCard {
   @Prop tasksJson: string = '';     // 今日日程标题
   @Prop weatherIcon: string = 'sun';
   @Prop motionType: string = 'auto';
+  @Prop cardSize: string = '2x2';       // 2x2 紧凑版：标题+下一场+步数；2x4 完整版：含日程列表
   @State floatY: number = -3;
 
   aboutToAppear(): void {
@@ -1191,24 +1194,26 @@ export struct DailyBriefCard {
       .width('100%')
       .margin({ top: 10 })
 
-      // 今日日程标题（最多 2 条）
-      ForEach(this.eventTitles(), (t: string, i: number) => {
-        Row({ space: 6 }) {
-          Text('·').fontSize(12).fontColor('#B09A78')
-          Text(t).fontSize(12).fontColor('#6B5232').maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }.width('100%')
-      }, (t: string, i: number) => `${i}_${t}`)
+      // 今日日程标题（仅 2x4 显示，2x2 空间不够）
+      if (this.cardSize === '2x4') {
+        ForEach(this.eventTitles(), (t: string, i: number) => {
+          Row({ space: 6 }) {
+            Text('·').fontSize(12).fontColor('#B09A78')
+            Text(t).fontSize(12).fontColor('#6B5232').maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }.width('100%')
+        }, (t: string, i: number) => `${i}_${t}`)
+      }
 
       // 底部：步数
       Row({ space: 6 }) {
-        StickerGlyph({ stickerKey: 'sneaker', dim: 22 })
+        StickerGlyph({ stickerKey: 'sneaker', dim: this.cardSize === '2x4' ? 22 : 18 })
         Text(this.target > 0 ? `已走 ${this.target} 步` : '还没走动')
-          .fontSize(12)
+          .fontSize(this.cardSize === '2x4' ? 12 : 11)
           .fontColor('#6B5232')
       }
       .width('100%')
-      .margin({ top: 10 })
+      .margin({ top: this.cardSize === '2x4' ? 10 : 6 })
     }
     .width('100%')
     .height('100%')
@@ -1247,6 +1252,7 @@ export struct WidgetSduiRenderer {
   @Prop laterText: string = '别忘了：';
   @Prop forceWide: boolean = false;
   @Prop lockedWide: boolean = false;
+  @Prop cardSize: string = '2x2';
   @Prop motionType: string = 'auto';
   @Prop customSpecJson: string = '';
   @Prop photoUri: string = '';
@@ -1259,11 +1265,11 @@ export struct WidgetSduiRenderer {
       if (this.template === 'photo_frame') {
         PhotoFrameCard({ title: this.title, photoUri: this.photoUri, photoFrame: this.photoFrame, subtitle: this.subtitle, motionType: this.motionType, imageZoom: this.imageZoom, imageFit: this.imageFit })
       } else if (this.template === 'daily_brief') {
-        DailyBriefCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, insight: this.insight, tasksJson: this.tasksJson, weatherIcon: this.weatherIcon, motionType: this.motionType })
+        DailyBriefCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, insight: this.insight, tasksJson: this.tasksJson, weatherIcon: this.weatherIcon, motionType: this.motionType, cardSize: this.cardSize })
       } else if (this.template === 'daily_schedule') {
-        DailyScheduleCard({ title: this.title, current: this.current, subtitle: this.subtitle, insight: this.insight, motionType: this.motionType })
+        DailyScheduleCard({ title: this.title, current: this.current, subtitle: this.subtitle, insight: this.insight, motionType: this.motionType, cardSize: this.cardSize })
       } else if (this.template === 'daily_steps') {
-        DailyStepsCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, motionType: this.motionType })
+        DailyStepsCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, motionType: this.motionType, cardSize: this.cardSize })
       } else if (this.template === 'custom_card') {
         CustomCardRenderer({ specJson: this.customSpecJson, widgetId: this.widgetId })
       } else if (this.template === 'journal_sticker') {
