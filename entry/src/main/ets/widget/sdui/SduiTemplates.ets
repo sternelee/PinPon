@@ -4,6 +4,7 @@ import { JournalStickerCard, StickerGlyph } from './JournalStickerCard';
 import { CustomCardRenderer } from './CustomCardRenderer';
 import { PhotoFrameCard } from './PhotoFrameCard';
 import { ParticleCanvas } from '../../design/ParticleCanvas';
+import { CatPlayingBall } from '../../design/CatPlayingBall';
 
 /** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
 export function stickerForWidget(botId: string, title: string, template: string): string {
@@ -906,7 +907,7 @@ export struct NightLightCard {
       }.width('100%')
 
       Row({ space: 10 }) {
-        StickerGlyph({ stickerKey: 'lamp', dim: 64 })
+        CatPlayingBall({ dim: 72, motionType: this.motionType })
           .opacity(this.lightOn ? this.glowOpacity : 0.45)
           .scale({ x: this.lightOn ? 1.0 + (this.glowOpacity - 0.55) * 0.08 : 1.0, y: this.lightOn ? 1.0 + (this.glowOpacity - 0.55) * 0.08 : 1.0 })
         Column({ space: 6 }) {
