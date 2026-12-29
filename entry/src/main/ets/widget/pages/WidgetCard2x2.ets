@@ -27,6 +27,7 @@ cardStorage.setOrCreate('photoFrame', 'polaroid');
 cardStorage.setOrCreate('imageZoom', 1.0);
 cardStorage.setOrCreate('imageFit', 'cover');
 cardStorage.setOrCreate('customSpecJson', '');
+cardStorage.setOrCreate('stickerSpecJson', '');
 cardStorage.setOrCreate('motionType', 'auto');
 cardStorage.setOrCreate('cardSize', '2x2');
 cardStorage.setOrCreate('particleType', 'none');
@@ -60,6 +61,7 @@ struct WidgetCard2x2Page {
   @LocalStorageProp('imageZoom') imageZoom: number = 1.0;
   @LocalStorageProp('imageFit') imageFit: string = 'cover';
   @LocalStorageProp('customSpecJson') customSpecJson: string = '';
+  @LocalStorageProp('stickerSpecJson') stickerSpecJson: string = '';
   @LocalStorageProp('motionType') motionType: string = 'auto';
   @LocalStorageProp('cardSize') cardSize: string = '2x2';
   @LocalStorageProp('particleType') particleType: string = 'none';
@@ -94,6 +96,7 @@ struct WidgetCard2x2Page {
         imageZoom: this.imageZoom,
         imageFit: this.imageFit,
         customSpecJson: this.customSpecJson,
+        stickerSpecJson: this.stickerSpecJson,
         motionType: this.motionType,
         cardSize: this.cardSize,
         particleType: this.particleType

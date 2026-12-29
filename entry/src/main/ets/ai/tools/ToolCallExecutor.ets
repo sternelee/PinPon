@@ -13,6 +13,7 @@ import { WidgetRepository } from '../../widget/data/WidgetRepository';
 import { toBindingPayload, buildFormBinding } from '../../widget/sdui/ThemePalette';
 import { SystemPermissionGateway } from '../permission/SystemPermissionGateway';
 import { CatReminderService, computeNextFeedAt } from '../../pet/CatReminderService';
+import { registerAiSticker, aiSpecKeyOf } from '../../design/AiStickerRegistry';
 
 const TAG = 'ToolCallExecutor';
 const DOMAIN = 0x0F03;
@@ -232,7 +233,8 @@ export class ToolCallExecutor {
         'feed_times': dsl.data.feedTimes, 'next_trigger_at': dsl.data.nextTriggerAt,
         'reminder_ids': dsl.data.reminderIds, 'tasks_json': dsl.data.tasksJson,
         'weather_title': dsl.data.weatherTitle, 'weather_icon': dsl.data.weatherIcon,
-        'lead_text': dsl.data.leadText, 'plan_text': dsl.data.planText, 'later_text': dsl.data.laterText
+        'lead_text': dsl.data.leadText, 'plan_text': dsl.data.planText, 'later_text': dsl.data.laterText,
+        'custom_spec': dsl.data.customSpecJson, 'sticker_spec': dsl.data.stickerSpecJson
       };
       const rootObj: Record<string, Object> = {
         'widget_id': dsl.widgetId, 'bot_id': dsl.botId, 'template': dsl.template, 'size': dsl.size,
@@ -241,6 +243,16 @@ export class ToolCallExecutor {
       dsl = normalizeWidgetDsl(JSON.stringify(rootObj), dsl.widgetId);
     }
     await repo.saveWidget(dsl);
+
+    // AI 生成贴纸：注册到进程级表，卡片端按 ai:key 取图；并把内联指令写进 modelContent，
+    // 让对话气泡直接显示新贴纸（RichStickerText 识别 :ai[key]）
+    let aiStickerToken = '';
+    if (dsl.data.stickerSpecJson.length > 0) {
+      const aiKey = registerAiSticker(dsl.data.stickerSpecJson, `w_${dsl.widgetId.substring(0, 6)}`);
+      if (aiKey !== null) {
+        aiStickerToken = `:ai[${aiSpecKeyOf(aiKey)}]`;
+      }
+    }
 
     result.ok = true;
     result.widget = dsl;
@@ -252,6 +264,9 @@ export class ToolCallExecutor {
       'size': dsl.size,
       'title': dsl.title
     };
+    if (aiStickerToken.length > 0) {
+      replyBody['sticker'] = aiStickerToken;
+    }
     if (schedNotificationNote.length > 0) {
       replyBody['reminder_status'] = schedNotificationNote;
     }

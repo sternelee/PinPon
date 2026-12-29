@@ -5,6 +5,7 @@ import { CustomCardRenderer } from './CustomCardRenderer';
 import { PhotoFrameCard } from './PhotoFrameCard';
 import { ParticleCanvas } from '../../design/ParticleCanvas';
 import { CatPlayingBall } from '../../design/CatPlayingBall';
+import { ensureAiSticker } from '../../design/AiStickerRegistry';
 
 /** 根据卡片 Bot/标题推导一个最贴切的手绘贴纸 key */
 export function stickerForWidget(botId: string, title: string, template: string): string {
@@ -1272,10 +1273,19 @@ export struct WidgetSduiRenderer {
   @Prop particleType: string = 'none';
   @Prop motionType: string = 'auto';
   @Prop customSpecJson: string = '';
+  @Prop stickerSpecJson: string = '';
   @Prop photoUri: string = '';
   @Prop photoFrame: string = 'polaroid';
   @Prop imageZoom: number = 1.0;
   @Prop imageFit: string = 'cover';
+
+  aboutToAppear(): void {
+    // 任意模板携带 AI 贴纸时先注册，供 StickerGlyph 按 ai:key 取图。
+    // 放在生命周期而非 build()：build 会被计数变化/动效反复触发，JSON 解析不应落在热路径。
+    if (this.stickerSpecJson.length > 0) {
+      ensureAiSticker(this.stickerSpecJson, '');
+    }
+  }
 
   build() {
     Column() {
@@ -1288,7 +1298,7 @@ export struct WidgetSduiRenderer {
       } else if (this.template === 'daily_steps') {
         DailyStepsCard({ title: this.title, current: this.current, target: this.target, subtitle: this.subtitle, motionType: this.motionType, cardSize: this.cardSize })
       } else if (this.template === 'custom_card') {
-        CustomCardRenderer({ specJson: this.customSpecJson, widgetId: this.widgetId })
+        CustomCardRenderer({ specJson: this.customSpecJson, widgetId: this.widgetId, stickerSpecJson: this.stickerSpecJson })
       } else if (this.template === 'journal_sticker') {
         JournalStickerCard({
           widgetId: this.widgetId,

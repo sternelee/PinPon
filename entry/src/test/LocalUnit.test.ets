@@ -4,10 +4,11 @@ import { buildOpenAiTools, buildSystemPrompt, buildToolsJson, PromptContext } fr
 import { resolveThemePalette } from '../main/ets/widget/sdui/ThemePalette';
 import { MockAgentEngine } from '../main/ets/mock/MockAgentEngine';
 import { computeNextFeedAt, formatRemainText } from '../main/ets/pet/CatReminderService';
-import { parseStickerTokens } from '../main/ets/design/RichStickerText';
+import { parseStickerTokens, stripStickerSyntax } from '../main/ets/design/RichStickerText';
 import { resolveStickerKey } from '../main/ets/design/StickerArt';
 import { normalizeStickerSpec } from '../main/ets/design/AiStickerArt';
 import { normalizeCustomCard } from '../main/ets/widget/sdui/CustomCardDsl';
+import { registerAiSticker, aiStickerKey, isRenderableSticker, aiSpecKeyOf, clearAiStickers } from '../main/ets/design/AiStickerRegistry';
 
 export default function localUnitTest() {
   describe('PinCardDslAndLlmUnit', () => {
@@ -274,6 +275,41 @@ export default function localUnitTest() {
       }
       // 非法 JSON 返回 null
       expect(normalizeCustomCard('broken')).assertNull();
+    });
+
+    it('aiSticker_registryWiresIntoRichTextParsing', 0, () => {
+      clearAiStickers();
+      const specJson = '{"key":"scarf_cat","paths":[{"fill":"#F5A623","stroke":"#C47F0E","lw":1.6,"ops":[[5,12,11,8,8,0,6.2832],[7]]}]}';
+
+      // 注册前：:ai[key] 不吞字，原样保留（流式中途/未注册场景）
+      const before = parseStickerTokens('新贴纸 :ai[scarf_cat] 来啦');
+      expect(before.length).assertEqual(1);
+      expect(before[0].kind).assertEqual('text');
+      expect(before[0].value).assertEqual('新贴纸 :ai[scarf_cat] 来啦');
+      expect(isRenderableSticker('ai:scarf_cat')).assertFalse();
+
+      // 注册后：变成 sticker token，key 带 ai: 前缀
+      const key = registerAiSticker(specJson, 'fallback');
+      expect(key).assertEqual('ai:scarf_cat');
+      expect(aiStickerKey('scarf_cat')).assertEqual('ai:scarf_cat');
+      expect(aiSpecKeyOf('ai:scarf_cat')).assertEqual('scarf_cat');
+      expect(aiSpecKeyOf('sun')).assertEqual('sun');
+
+      const tokens = parseStickerTokens('新贴纸 :ai[scarf_cat] 来啦');
+      expect(tokens.length).assertEqual(3);
+      expect(tokens[0].kind).assertEqual('text');
+      expect(tokens[1].kind).assertEqual('sticker');
+      expect(tokens[1].value).assertEqual('ai:scarf_cat');
+      expect(tokens[2].value).assertEqual(' 来啦');
+      expect(stripStickerSyntax('新贴纸 :ai[scarf_cat] 来啦')).assertEqual('新贴纸  来啦');
+
+      // 非法 JSON / 空串不注册，返回 null
+      expect(registerAiSticker('not json', 'x')).assertNull();
+      expect(registerAiSticker('', 'x')).assertNull();
+      expect(isRenderableSticker('ai:nonexistent')).assertFalse();
+
+      clearAiStickers();
+      expect(isRenderableSticker('ai:scarf_cat')).assertFalse();
     });
   });
 }

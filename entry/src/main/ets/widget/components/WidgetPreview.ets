@@ -144,7 +144,8 @@ export struct WidgetPreview {
           tasksJson: this.dsl!.data.tasksJson,
           weatherIcon: this.dsl!.data.weatherIcon,
           motionType: this.dsl!.data.motionType,
-          cardSize: this.previewSize
+          cardSize: this.previewSize,
+          stickerSpecJson: this.dsl!.data.stickerSpecJson
         })
       }
       .width('100%')
@@ -155,7 +156,7 @@ export struct WidgetPreview {
     } else if (this.dsl !== null && this.dsl!.template === 'custom_card') {
       // 组件树 DSL 自由布局卡预览
       Column() {
-        CustomCardRenderer({ specJson: this.dsl!.data.customSpecJson, widgetId: this.dsl!.widgetId })
+        CustomCardRenderer({ specJson: this.dsl!.data.customSpecJson, widgetId: this.dsl!.widgetId, stickerSpecJson: this.dsl!.data.stickerSpecJson })
       }
       .width('100%')
       .aspectRatio(this.forceSquare || this.dsl!.size !== '2x4' ? 1.0 : 2.05)

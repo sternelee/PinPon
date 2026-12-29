@@ -18,6 +18,7 @@ import { botById } from '../../design/PinTokens';
 import { personaThemeOf, PERSONA_THEMES, PersonaTheme, QuickChip } from '../../design/PersonaTheme';
 import { PinMascot, MiniBotFace } from '../../design/PinMascot';
 import { RichStickerText } from '../../design/RichStickerText';
+import { ensureAiSticker } from '../../design/AiStickerRegistry';
 import {
   PlusIcon, SlidersHorizontalIcon, CloseIcon,
   SquarePlusIcon, SparklesIcon, ArrowUpIcon, ArrowLeftIcon
@@ -150,6 +151,25 @@ export struct ChatTab {
     this.refreshPermissions();
     this.startCursorTimer();
     this.registerBackHandler(() => this.handleBackPress());
+    this.warmUpAiStickers();
+  }
+
+  /**
+   * 把已落库卡片的 AI 贴纸预热进进程级注册表。
+   * 注册表是内存态，主进程重启后 LLM 在历史/新回复里引用 :ai[key] 会因未注册而显示成纯文本，
+   * 所以进页时从 RDB 全量恢复一次（仅有 stickerSpecJson 的卡片，数量很小）。
+   */
+  private warmUpAiStickers(): void {
+    WidgetRepository.getInstance(this.ctx()).listWidgets().then((list: WidgetDsl[]) => {
+      for (let i = 0; i < list.length; i++) {
+        const spec = list[i].data.stickerSpecJson;
+        if (spec !== undefined && spec.length > 0) {
+          ensureAiSticker(spec, '');
+        }
+      }
+    }).catch(() => {
+      // 预热失败不影响对话，仅失去内联贴纸能力
+    });
   }
 
   aboutToDisappear(): void {

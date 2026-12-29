@@ -43,7 +43,7 @@ PinCat 的目标是用一句话把用户的追踪/提醒需求变成桌面上「
 | **真实设备数据源** | ✅ 已完成 | `DeviceDataService`：Calendar Kit 读取今日日程与下一场（`calendar_next`）、SensorServiceKit 计步传感器今日步数（`health_steps`）、`bundleState` 统计本应用使用时长（`app_usage`）；`WeatherService`：Location Kit 定位 + Open-Meteo 免费 API（无需 Key）输出降水概率/天气词/温度；任一取数失败均返回兜底值不阻断渲染 |
 | **路径 B 组件树 DSL** | ✅ 已完成 | `CustomCardDsl.ets` + `CustomCardRenderer.ets`：LLM 输出 `column`/`row`/`text`/`sticker`/`spacer`/`divider`/`button` 组件树（含样式与动效声明），端侧递归渲染；节点深度/数量/数值上下限与 HEX 色校验，非法节点丢弃 |
 | **照片相框卡** | ✅ 已完成（选图链路真机验证中） | `PhotoFrameService` 调系统相册选图并复制到应用沙箱（永久路径）；`PhotoFrameCard` 支持拍立得/海报/台历三种样式；详情页支持图片缩放、裁剪模式切换、换样式与重新选图 |
-| **AI 生成贴纸** | ⚠️ 部分完成 | `AiStickerArt.ets` 定义矢量指令集 `StickerSpec`（M/L/Q/C/E/R/Z 指令）+ `normalizeStickerSpec` 端侧收敛 + Canvas/PixelMap 渲染与缓存，DSL `sticker_spec` 与 Prompt 已接入并有单测；卡片/对话内展示链路尚未接入 |
+| **AI 生成贴纸** | ✅ 已完成 | `AiStickerArt.ets` 定义矢量指令集 `StickerSpec`（M/L/Q/C/E/R/Z 指令）+ `normalizeStickerSpec` 端侧收敛 + Canvas/PixelMap 渲染与缓存；`AiStickerRegistry.ets` 进程级注册表把 LLM 生成的 spec 挂为 `ai:<key>`，`StickerGlyph`（所有卡片模板 + `custom_card` 贴纸节点）与 `RichStickerText`（对话内联 `:ai[key]` 语法）统一走 `stickerPixelMapFor` 取图；桌面端通过 `stickerSpecJson` 随 form binding 下发并在渲染前 `ensureAiSticker` 恢复（进程重启不丢图）；`ToolCallExecutor` 建卡时自动注册并把 `:ai[key]` 写入 `modelContent` 供对话气泡直接展示；有单测 |
 | **UI/UX 视觉** | ✅ 持续打磨中（真机多轮验证） | 参考 SmallWorks 风格：奶油白底、Onboarding（欢迎卡片墙 + 选 Bot 页）、极简对话流 + 深色胶囊指令、Canvas 点阵粒子 Thinking（圆环→水滴→柱状图循环）、半屏「Your widget」Sheet、卡片详情页、Routines 页 |
 | **动效图标体系** | ✅ 已完成 | `AnimatedIcons.ets` 基于 [animateicons.in](https://animateicons.in) 原版矢量与关键帧参数，用 ArkUI 原生 `Path` / `Circle` + `animateTo` 实现 15+ 个动效图标（Tab、菜单、滑杆、纸飞机、麦克风、铅笔、机器人、铃铛、重置箭头等）；修复了缺失 `@State` 与对称旋转不可见问题 |
 | **猫咪喂食提醒场景** | ✅ 已完成（双引擎实测通过） | `bot_cat`（喵呜）专属卡片与 Canvas 猫咪画像；`reminderAgentManager` 优先、配额受限时自动降级写入 **Calendar Kit 日历事件提醒**（普通 `WRITE_CALENDAR` 权限无需白名单，真机实测写入成功） |
@@ -55,11 +55,11 @@ PinCat 的目标是用一句话把用户的追踪/提醒需求变成桌面上「
 
 ### 2.2 进行中 / 尚未实现
 
-- **AI 生成贴纸展示链路**：`StickerSpec` 校验与 Canvas 渲染已实现，但尚未接入卡片渲染与对话内联贴纸（`RichStickerText` 仍只支持 49 款内置贴纸）。
+- **AI 生成贴纸展示链路**：✅ 已完成（见 2.1）。Prompt 已引导 LLM 在建卡回复中带上 `:ai[key]`、后续对话可复用；`ChatTab` 进页时从 RDB 预热注册表，主进程重启后历史/新回复仍能内联渲染。
 - **热量数据源**：`health_steps`（计步传感器）已接入；`health_calories` 仅在权限与枚举中预留，尚未接入真实数据源。
 - **「例程（Routines）」页的主动提醒开关**：UI 与开关状态反馈已完成，但开关仅本地状态，未与通知调度任务绑定（猫咪定时提醒已在建卡时通过 `CatReminderService` 落地）。
 - **一键加桌在 HarmonyOS 7 设备上的系统兼容兜底**：计划接入点击失败后引导「桌面长按添加」的交互。
-- **单元测试覆盖**：本地单测 10 项，覆盖 Prompt/工具定义、DSL 校验、模拟引擎、猫咪提醒、贴纸解析、手帐、AI 贴纸与组件树 DSL；仓储与 SDUI 渲染映射测试尚缺。
+- **单元测试覆盖**：本地单测 11 项，覆盖 Prompt/工具定义、DSL 校验、模拟引擎、猫咪提醒、贴纸解析、手帐、AI 贴纸指令集与注册表→富文本解析链路、组件树 DSL；仓储与 SDUI 渲染映射测试尚缺。
 - **场景卡/相框卡桌面端上屏验证**：App 内预览与动效已验证，桌面端上屏（含动效在 FormExtension 进程的表现、相框图片跨进程读取）待手动加桌确认。
 - **文档同步**：`docs/widget-sdui-skeleton.md` 等文档内容早于路径 B、相框卡与设备数据源。
 
@@ -101,7 +101,7 @@ create_widget { template: 'queue_number', current: 42, subtitle: '排队中', mo
 
 ### 贴纸素材
 
-当前 49 款内置贴纸为 `StickerArt.ets` 代码写死的 Canvas 矢量（24×24 坐标系，白色模切边 + 描边 + 投影），并新增 AI 生成贴纸指令集 `AiStickerArt.ets`（LLM 输出矢量绘制指令 `StickerSpec`，端侧 Canvas 渲染并缓存 PixelMap，未走生图模型）；展示链路尚未接入卡片与对话。
+当前 49 款内置贴纸为 `StickerArt.ets` 代码写死的 Canvas 矢量（24×24 坐标系，白色模切边 + 描边 + 投影），并新增 AI 生成贴纸指令集 `AiStickerArt.ets`（LLM 输出矢量绘制指令 `StickerSpec`，端侧 Canvas 渲染并缓存 PixelMap，未走生图模型）；通过 `AiStickerRegistry.ets` 注册为 `ai:<key>` 后，卡片模板、`custom_card` 贴纸节点与对话富文本（`:ai[key]`）均可直接展示。
 
 ---
 
@@ -147,7 +147,7 @@ entry/src/main/ets/
 │   └── permission/SystemPermissionGateway.ets # 权限检查与申请网关
 ├── pet/CatReminderService.ets               # 代理提醒 + 日历提醒双引擎、下次喂食纯函数
 ├── mock/MockAgentEngine.ets                 # 本地规则模拟引擎（免 Key 演示）
-└── design/                                  # PinTokens 色板、StickerArt 49 款手绘贴纸、AiStickerArt AI 贴纸指令集、RichStickerText 内联贴纸文本、BotCharacters/CatPortrait/PinMascot/ThinkingParticles、PersonaTheme、AnimatedIcons 动效图标
+└── design/                                  # PinTokens 色板、StickerArt 49 款手绘贴纸、AiStickerArt AI 贴纸指令集、AiStickerRegistry AI 贴纸注册表、RichStickerText 内联贴纸文本、BotCharacters/CatPortrait/PinMascot/ThinkingParticles、PersonaTheme、AnimatedIcons 动效图标
 ```
 
 ---

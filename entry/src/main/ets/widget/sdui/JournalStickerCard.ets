@@ -1,4 +1,5 @@
 import { getStickerPixelMap } from '../../design/StickerArt';
+import { stickerPixelMapFor } from '../../design/AiStickerRegistry';
 import { JournalItem, parseJournalItems, toggleJournalTasksJson } from '../model/WidgetDsl';
 
 /**
@@ -42,7 +43,7 @@ function weekdayLabel(date: Date): string {
   return names[date.getDay()];
 }
 
-/** 独立小贴纸组件（标题旁装饰用，卡片与 App 内预览共用） */
+/** 独立小贴纸组件（标题旁装饰用，卡片与 App 内预览共用）；stickerKey 支持内置 key 与 ai:xxx（LLM 生成） */
 @Component
 export struct StickerGlyph {
   @Prop stickerKey: string = 'dot';
@@ -50,8 +51,8 @@ export struct StickerGlyph {
 
   build() {
     Column() {
-      if (getStickerPixelMap(this.stickerKey, this.dim) !== null) {
-        ImageSpan(getStickerPixelMap(this.stickerKey, this.dim)!)
+      if (this.pm() !== null) {
+        ImageSpan(this.pm()!)
           .width(this.dim)
           .height(this.dim)
           .verticalAlign(ImageSpanAlignment.CENTER)
@@ -61,6 +62,11 @@ export struct StickerGlyph {
     .height(this.dim + 2)
     .justifyContent(FlexAlign.Center)
     .hitTestBehavior(HitTestMode.None)
+  }
+
+  /** 内置与 AI 贴纸统一取图（两者均有 PixelMap 缓存，重复调用只是查表） */
+  private pm(): PixelMap | null {
+    return stickerPixelMapFor(this.stickerKey, this.dim);
   }
 }
 

@@ -1,6 +1,7 @@
 import {
-  resolveStickerKey, stickerKeyForEmoji, getStickerPixelMap, splitEmojiRuns
+  resolveStickerKey, stickerKeyForEmoji, splitEmojiRuns
 } from './StickerArt';
+import { aiStickerKey, isRenderableSticker, stickerPixelMapFor } from './AiStickerRegistry';
 
 export class StickerToken {
   kind: string = '';   // 'text' | 'sticker'
@@ -14,6 +15,7 @@ export class StickerToken {
 /**
  * 把任意文本解析成 RichToken[]：
  * - 支持 `:sticker[sun]` / `sticker[water]` 显式指令（pi-bunny 的 DSL 写法）
+ * - 支持 `:ai[key]` 显式指令：引用 LLM 生成的贴纸（须已通过 registerAiSticker 注册，未注册则原样保留文本）
  * - 支持直接出现的 emoji 字符（如 💧🐱☀️🌧️🏃✅），自动映射到矢量贴纸
  * - 未闭合的 `:sticker[...`（流式中途）暂不吞字，等闭合后再解析
  */
@@ -59,6 +61,19 @@ export function parseStickerTokens(input: string): StickerToken[] {
   };
 
   while (i < n) {
+    // 匹配 :ai[key] —— AI 生成贴纸（仅已注册时生效，流式中途/未注册不吞字）
+    if (input[i] === ':' && input.substring(i, i + 4) === ':ai[') {
+      const aiClose = input.indexOf(']', i + 4);
+      if (aiClose > i + 4 && aiClose - i <= 40 && input.substring(i + 4, aiClose).indexOf('\n') < 0) {
+        const aiKey = aiStickerKey(input.substring(i + 4, aiClose).trim());
+        if (isRenderableSticker(aiKey)) {
+          flushText();
+          out.push(new StickerToken('sticker', aiKey));
+          i = aiClose + 1;
+          continue;
+        }
+      }
+    }
     // 匹配 :sticker[xxx] 或 sticker[xxx]
     const isColon = input[i] === ':' && input.substring(i, i + 9) === ':sticker[';
     const isBare = input[i] === 's' && input.substring(i, i + 8) === 'sticker[' &&
@@ -137,7 +152,7 @@ export struct RichStickerText {
     const pms: (PixelMap | null)[] = [];
     for (let i = 0; i < list.length; i++) {
       if (list[i].kind === 'sticker') {
-        pms.push(getStickerPixelMap(list[i].value, dim));
+        pms.push(stickerPixelMapFor(list[i].value, dim));
       } else {
         pms.push(null);
       }

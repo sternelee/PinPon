@@ -6,15 +6,21 @@
 import { CardNode, CustomCardSpec, NodeMotion, normalizeCustomCard } from './CustomCardDsl';
 import { StickerGlyph } from './JournalStickerCard';
 import { WidgetRepository } from '../data/WidgetRepository';
+import { ensureAiSticker } from '../../design/AiStickerRegistry';
 
 @Component
 export struct CustomCardRenderer {
   @Prop specJson: string = '';
   @Prop widgetId: string = '';
+  @Prop stickerSpecJson: string = '';
   @State parsed: CustomCardSpec | null = null;
   @State motionValue: number = 0;
 
   aboutToAppear(): void {
+    // 卡片携带 AI 贴纸时先注册（桌面进程重启后内存表为空，须从 DSL 恢复）
+    if (this.stickerSpecJson.length > 0) {
+      ensureAiSticker(this.stickerSpecJson, '');
+    }
     // 必须走 normalizeCustomCard：裸 JSON.parse 的对象字段可能是 undefined
     // （如 row 节点没填 bg 时 node.bg.length 会抛 TypeError）
     this.parsed = normalizeCustomCard(this.specJson);

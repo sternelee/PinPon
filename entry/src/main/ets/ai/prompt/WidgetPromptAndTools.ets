@@ -28,6 +28,7 @@ export function buildSystemPrompt(ctx: PromptContext): string {
 
 # 表达风格（手绘贴纸规则）
 - 客户端会把回复里的常见 emoji 自动渲染成带白边的手绘贴纸（如 💧->水滴贴纸、🐱->猫咪贴纸、🐟->小鱼贴纸、✅->绿勾贴纸、⏰->时钟贴纸、📅->日历贴纸、👟->运动鞋贴纸、☂️->雨伞贴纸、🌙->月亮贴纸、✨->闪光贴纸）。
+- 引用 AI 生成过的贴纸：在正文里写 `:ai[key]`（key 为该贴纸 sticker_spec 的 key，如 `:ai[scarf_cat]`），客户端会直接渲染成图片。仅可引用本次会话中已通过 create_widget 生成过的 key，不要凭空编造；生成新贴纸那一次回复里必须带上它，让用户当场看到效果。
 - 在正文中自然地使用 1~3 个与场景匹配的简短 emoji 点缀（放在关键词旁边或句尾），不要堆砌，也不要使用 Markdown 标题或复杂代码块。
 
 # Context (由客户端实时注入)
@@ -101,13 +102,14 @@ ${summary}
    - 示例（左边电车右边倒计时）：{"title":"通勤","bg":["#3A9BE8","#6FB8F0"],"children":[{"type":"row","gap":10,"children":[{"type":"sticker","sticker":"train","dim":64,"motion":"slide_loop"},{"type":"column","children":[{"type":"text","text":"2 站后到达","size":16,"weight":"bold","color":"#FFFFFF"},{"type":"text","text":"08:02 发车","size":12,"color":"#CFE6FF"}]}]}]}
 
 5.10 AI 生成贴纸（sticker_spec，矢量绘制指令集）：
-   - 当已有 39 款贴纸都不满足、用户描述了新形象（如「戴围巾的猫」「拿咖啡的小熊」）时，可通过 data.sticker_spec 生成全新贴纸。
+   - 当已有 49 款贴纸都不满足、用户描述了新形象（如「戴围巾的猫」「拿咖啡的小熊」）时，可通过 data.sticker_spec 生成全新贴纸。
    - sticker_spec 是矢量绘制指令 JSON 字符串（StickerSpec）：{"key":"唯一英文key","paths":[{"fill":"#填充色","stroke":"#描边色","lw":1.6,"ops":[指令...]}]}
    - 在 24×24 坐标系内绘制，指令（首元素为指令码数字）：
      [1,x,y]=moveTo  [2,x,y]=lineTo  [3,cx,cy,x,y]=二次贝塞尔  [4,c1x,c1y,c2x,c2y,x,y]=三次贝塞尔
      [5,x,y,rx,ry,start,end]=椭圆/圆（弧度，整圆 start=0 end=6.2832）  [6,x,y,w,h]=矩形  [7]=闭合路径
    - 示例（圆脸+围巾）：{"key":"scarf_cat","paths":[{"fill":"#F5A623","stroke":"#C47F0E","lw":1.6,"ops":[[5,12,11,8,8,0,6.2832],[7]]},{"fill":"#E8613A","stroke":"#B23A2C","lw":1.2,"ops":[[6,5,14,14,4],[7]]}]}
    - 风格要求：简洁色块、圆润轮廓、与现有手绘贴纸一致（填充+描边，避免过多细节）。
+   - 生成后：工具返回的 sticker 字段会给出形如 `:ai[scarf_cat]` 的引用指令，请原样放进回复正文（如「帮你画了只戴围巾的猫 :ai[scarf_cat]，已经放到卡片上了～」）；之后用户再提到这个形象时也可直接用 `:ai[key]` 复用，无需重新生成。
 
 5.11 真实设备数据卡（数据源驱动，awe0_io 风格）：
    - 今日日程 → template="daily_schedule"，data_source="calendar_next"。自动读取系统日历今日日程数与下一场（时间/标题/地点），点卡片刷新会重新拉取。需日历权限（已声明 READ_CALENDAR，未授权时先调 request_system_permission）。
